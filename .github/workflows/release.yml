@@ -1,0 +1,108 @@
+# Builds Ampersand for Windows (x64 and arm64) natively in MSYS2 (Clang) and 
+# publishes a GitHub release with amp-win-x64.zip and amp-win-arm64.zip. The
+# names don't change, so https://github.com/borris84/amp-win/releases/latest/download/amp-win-x64.zip
+# is always the newest.
+#
+# Push a tag like v2026.12.12 to release; "Run workflow" builds (and tests) 
+# without releasing.
+name: release
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: x64
+            runner: windows-latest
+            msystem: CLANG64
+          - arch: arm64
+            runner: windows-11-arm
+            msystem: CLANGARM64
+    runs-on: ${{ matrix.runner }}
+    defaults:
+      run:
+        shell: msys2 {0}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - uses: msys2/setup-msys2@v2
+        with:
+          msystem: ${{ matrix.msystem }}
+          update: false
+          install: make zip vim curl
+          pacboy: clang:p cmake:p
+
+      - name: Version
+        run: |
+          VERSION=${GITHUB_REF_NAME#v}
+          [ "$GITHUB_REF_TYPE" = tag ] || VERSION=0.0.${GITHUB_RUN_NUMBER}-test
+          echo "VERSION=$VERSION" >> $GITHUB_ENV
+
+      - name: Cache the libraries
+        uses: actions/cache@v4
+        with:
+          path: deps
+          key: deps-${{ matrix.arch }}-${{ hashFiles('scripts/build-deps.sh') }}
+
+      - name: Build the libraries (curl, Opus, libgsm)
+        run: CC=clang AR=llvm-ar scripts/build-deps.sh deps
+
+      - name: Build
+        run: |
+          cmake -S . -B build -G "Unix Makefiles" -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++ \
+            -DAMP_DEPS="$PWD/deps" -DAMP_RELEASE_VERSION=$VERSION
+          cmake --build build -j$(nproc) --target amp-win
+          ls -l build/Ampersand.exe
+          objdump -p build/Ampersand.exe | grep "DLL Name" | sort -u
+
+      - name: Test (it starts, and its web page answers)
+        run: scripts/smoke-test.sh build/Ampersand.exe
+
+      - name: Package
+        run: scripts/package-release.sh $VERSION ${{ matrix.arch }} build dist
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: amp-win-${{ matrix.arch }}
+          path: dist/*.zip
+
+  release:
+    needs: build
+    if: github.ref_type == 'tag'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd dist
+          sha256sum *.zip > SHA256SUMS
+          URL=https://github.com/$GITHUB_REPOSITORY/releases/download/$GITHUB_REF_NAME
+          cat > notes.md <<NOTES
+          Ampersand for Windows 10 and 11.
+
+          | Your PC | Download |
+          |---|---|
+          | Most PCs (Intel or AMD) | [amp-win-x64.zip]($URL/amp-win-x64.zip) |
+          | ARM (Snapdragon, Surface Pro X, Windows on ARM) | [amp-win-arm64.zip]($URL/amp-win-arm64.zip) |
+
+          Unzip it and run Ampersand.exe, then open http://localhost:8080. The README.txt in the zip has the rest.
+          NOTES
+          gh release create "$GITHUB_REF_NAME" -R "$GITHUB_REPOSITORY" --title "$GITHUB_REF_NAME" \
+            --notes-file notes.md *.zip SHA256SUMS

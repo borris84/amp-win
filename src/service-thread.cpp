@@ -26,6 +26,12 @@
 #include <alsa/asoundlib.h>
 #include <execinfo.h>
 #include <signal.h>
+#endif
+
+#ifdef _WIN32
+#include <winsock2.h>
+#include <ws2tcpip.h>
+#else
 // Needed for DNS lookup
 #include <netinet/in.h>
 #include <arpa/nameser.h>
@@ -39,7 +45,7 @@
 #include <thread>
 
 #include "kc1fsz-tools/Log.h"
-#include "kc1fsz-tools/linux/StdClock.h"
+#include "kc1fsz-tools/linux/StdClock2.h"
 #include "kc1fsz-tools/MicroDNS.h"
 #include "kc1fsz-tools/NetUtils.h"
 
@@ -49,39 +55,42 @@
 #include "ConfigPoller.h"
 #include "ThreadUtil.h"
 #include "TimerTask.h"
-#include "Message.h"
 
 #include "service-thread.h"
 
 using namespace std;
+using namespace kc1fsz;
 
-#ifndef _WIN32
 static const char* POKE_HOST_NAME = "61057.nodes.allstarlink.org";
-static int POKE_PORT = 4570;
-#endif 
+static int POKE_PORT = 4569;
 
 namespace kc1fsz {
     namespace amp {
-
-void service_thread(const std::string* cfgFileName, kc1fsz::Log* loga,
-    const char* version, copyableatomic<std::string>* pokeAddr,
+/**
+ * @param reqQueue A queue of inbound requests from other threads.
+ */
+void serviceThread(const std::string* cfgFileName, kc1fsz::Log* loga,
+    const char* version, StatsCounters* counters, copyableatomic<std::string>* pokeAddr,
     threadsafequeue2<MessageCarrier>* reqQueue) {
 
     Log& log = *loga;
     
-    setThreadName("amp-svc");
+    amp::setThreadName("amp-svc");
 
     log.info("service_thread start");
 
     // Sleep waiting to change real-time status
     std::this_thread::sleep_for(std::chrono::seconds(10));
-    lowerThreadPriority();
+    amp::lowerThreadPriority();
 
-    StdClock clock;
+    StdClock2 clock;
 
+    // This task is responsible for periodically re-asserting the node's registration
     RegisterTask registerTask(log, clock);
 
+    // This task is responsible for periodically re-posting the node's statistics
     StatsTask statsTask(log, clock, version);
+    statsTask.setCounters(counters);
 
     // This timer task checks for messages on the request queue 
     // and distributes them appropriately.
@@ -96,9 +105,17 @@ void service_thread(const std::string* cfgFileName, kc1fsz::Log* loga,
         }
     );
 
-    ConfigPoller cfgPoller(log, cfgFileName->c_str(), 
+    // This task looks at the configuration document and re-processes it when it 
+    // changes.
+    amp::ConfigPoller cfgPoller(log, cfgFileName->c_str(), 
         // This function will be called on any update to the configuration document.
         [&log, &registerTask, &statsTask](const json& cfg) {
+            // How often the full stats report goes out (optional, seconds, 
+            // ASL itself uses 60 and no less than 30)
+            if (cfg.contains("aslStatIntervalSec") && cfg["aslStatIntervalSec"].is_number_integer() &&
+                cfg["aslStatIntervalSec"].get<int>() >= 5)
+                statsTask.setIntervalMs(cfg["aslStatIntervalSec"].get<int>() * 1000);
+
             try {
                 if (!cfg["aslRegUrl"].is_string())
                     throw invalid_argument("aslRegUrl is missing/invalid");
@@ -132,7 +149,20 @@ void service_thread(const std::string* cfgFileName, kc1fsz::Log* loga,
     // shared with the main thread.
     TimerTask timer1(log, clock, 120, 
         [&log, pokeAddr]() {
-#ifndef _WIN32
+#ifdef _WIN32
+            // DNS lookup (Windows has no res_query)
+            addrinfo hints = { };
+            hints.ai_family = AF_INET;
+            hints.ai_socktype = SOCK_DGRAM;
+            addrinfo* result = 0;
+            if (getaddrinfo(POKE_HOST_NAME, 0, &hints, &result) != 0 || result == 0) {
+                log.error("Unable to resolve address for %s", POKE_HOST_NAME);
+                return;
+            }
+            char dottedAddr[32];
+            inet_ntop(AF_INET, &((sockaddr_in*)result->ai_addr)->sin_addr, dottedAddr, sizeof(dottedAddr));
+            freeaddrinfo(result);
+#else
             // DNS lookup
             unsigned char answer[128];
             int answerLen;
@@ -149,10 +179,10 @@ void service_thread(const std::string* cfgFileName, kc1fsz::Log* loga,
             }
             char dottedAddr[32];
             formatIP4Address(addr, dottedAddr, sizeof(dottedAddr));
+#endif
             char addrAndPort[64];
             snprintf(addrAndPort, 64, "%s:%d", dottedAddr, POKE_PORT);
             pokeAddr->set(string(addrAndPort));
-#endif
         }
     );
 

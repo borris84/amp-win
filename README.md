@@ -1,47 +1,57 @@
-This is the repo that builds a Windows server that supports linking between radios and nodes on the ASL network. 
+This is the repo that builds Ampersand for Windows: an AllStarLink node on your PC, with your
+microphone and speakers as the radio and a web page (with the PTT button) as the control panel.
+It is a fork of [Ampersand-ASL/amp-win](https://github.com/Ampersand-ASL/amp-win), brought up
+to date with the rest of Ampersand: G.722, Opus, GSM and 48K linear CODECs, ASL App
+Authentication, and the current bridge and network code (from [amp-core](https://github.com/borris84/amp-core)).
 
 [Most of the Ampersand project documentation is here](https://mackinnon.info/ampersand/).
 
 > [!IMPORTANT]
-> **If you are just looking to install/run the server, you probably want to</span> [start here](https://github.com/Ampersand-ASL/amp-win/blob/main/docs/user.md)!**
+> If you are using the AllStarLink system please [make a donation](https://www.allstarlink.org/about/donate.php) to support the network. 
 
-> [!IMPORTANT]
-> If you are using the AllStarLink system please [make a dontation](https://www.allstarlink.org/about/donate.php) to support the network. 
+# Download
 
-# Setup MINGW Environment
+| Your PC | Download |
+|---|---|
+| Most PCs (Intel or AMD), Windows 10 or 11 | [amp-win-x64.zip](https://github.com/borris84/amp-win/releases/latest/download/amp-win-x64.zip) |
+| ARM PCs (Snapdragon, Surface Pro X), Windows 11 | [amp-win-arm64.zip](https://github.com/borris84/amp-win/releases/latest/download/amp-win-arm64.zip) |
 
-Ampersand is developed using the MinGW environment on Windows. Once MinGW is 
-setup the build process is almost identical to that on Linux.
+These are always the newest release ([all releases](https://github.com/borris84/amp-win/releases),
+with their SHA256SUMS). Unzip it, run Ampersand.exe, and open http://localhost:8080.
+The [user guide](docs/user.md) has the rest.
 
-        # Some package prerequisites:
-        pacman -S mingw-w64-ucrt-x86_64-gcc
-        pacman -S mingw-w64-ucrt-x86_64-curl
-        pacman -S make zip
-        # Needed to get the xxd command
-        pacman -S vim
-        # This was needed to get GIT to remember credentials. Probably
-        # not the most secure method.
-        git config --global credential.helper store
+# Building
 
-# Building the Windows Server
+Releases are built by GitHub Actions (.github/workflows/release.yml) on Windows, for x64 and
+arm64: push a tag like `v2026.12.12` and the release, with both zips, is published. "Run
+workflow" builds and tests without releasing.
 
-Builds are performed from the bash prompt using the MinGW environment.
+## On Windows (MSYS2)
 
-        git clone https://github.com/Ampersand-ASL/amp-win.git
+Install [MSYS2](https://www.msys2.org/) and open its **CLANG64** shell (on an ARM PC, **CLANGARM64**). Then:
+
+        pacman -S --needed make zip vim curl $MINGW_PACKAGE_PREFIX-clang $MINGW_PACKAGE_PREFIX-cmake
+        git clone --recursive https://github.com/borris84/amp-win.git
         cd amp-win
-        mkdir build
-        cd build
-        cmake ..
-        make amp-win        
+        # curl (with Windows' own TLS), Opus and libgsm, built once into deps/
+        CC=clang AR=llvm-ar scripts/build-deps.sh deps
+        cmake -S . -B build -G "Unix Makefiles" -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++
+        cmake --build build -j
+        # build/Ampersand.exe; a quick check that it starts:
+        scripts/smoke-test.sh build/Ampersand.exe
 
-# Packaging the Windows Server
+## From Linux (to check the build)
 
-Packaging is performed from the bash prompt using the MinGW environment.
+With Debian's MinGW-w64 cross compiler (x64 only):
 
-        export AMP_WIN_VERSION=20260513
-        export AMP_ARCH=$(uname -m)
-        scripts/make-package.sh
-        # Move the .zip file to S3
+        sudo apt install g++-mingw-w64-x86-64-posix cmake make xxd curl
+        export AMP_WIN_HOST=x86_64-w64-mingw32
+        CC=$AMP_WIN_HOST-gcc-posix AR=$AMP_WIN_HOST-ar scripts/build-deps.sh deps cmake/mingw-cross.cmake
+        cmake -S . -B build -DCMAKE_TOOLCHAIN_FILE=cmake/mingw-cross.cmake -DCMAKE_BUILD_TYPE=Release
+        cmake --build build -j
+
+Ampersand.exe is linked statically: it needs nothing but Windows' own DLLs.
 
 # Sound
 

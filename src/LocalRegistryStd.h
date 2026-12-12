@@ -15,10 +15,10 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 #pragma once
+
 #include <cstring>
 
 #include "kc1fsz-tools/fixedstring.h"
-#include "kc1fsz-tools/NetUtils.h"
 
 #include "LineIAX2.h"
 
@@ -27,14 +27,9 @@ namespace kc1fsz {
 // #### TODO: Need a real implementation for this.
 class LocalRegistryStd : public LocalRegistry {
 public:
-    virtual bool lookup(const char* destNumber, sockaddr_storage& addr, 
-        fixedstring& user, fixedstring& password) {
+    virtual bool lookup(const char* destNumber, fixedstring& targetUri) {
         if (strcmp(destNumber, "2000") == 0) {
-            addr.ss_family = AF_INET;
-            setIPAddr(addr,"192.168.8.143");
-            setIPPort(addr, 4569);
-            user = "bruce";
-            password = "hello";
+            targetUri = "iax:radio@192.168.8.143:4568/672732,none";
             return true;
         }
         else {

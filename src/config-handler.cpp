@@ -15,173 +15,147 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 #include <stdexcept>
+#include <cstring>
+#include <functional>
+#include <sstream>
+
+#include "kc1fsz-tools/Common.h"
 
 // amp-core
 #include "WebUi.h"
 #include "LineIAX2.h"
+#include "IAX2Util.h"
 #include "Bridge.h"
 
 // amp-win
 #include "LineRadioWin.h"
+#include "LocalAuthenticatorStd.h"
 #include "config-handler.h"
 
 using namespace std;
 
 namespace kc1fsz {
-
     namespace amp {
 
-int configHandler(Log& log, const json& cfg, WebUi& webUi, LineIAX2& iax2Channel1, 
-    LineRadioWin& radio2, Bridge& bridge10) {
-
-    // Transfer the new configuration into the various places it is needed
-    webUi.setConfig(cfg);
-
-    //iax2Channel1.setPrivateKey(getenv("AMP_PRIVATE_KEY"));
-    //iax2Channel1.setDNSRoot(getenv("AMP_ASL_DNS_ROOT"));
-
-    if (cfg.contains("callsign")) {
-        string c = cfg["callsign"];
-        radio2.setCallsign(c.c_str());
+static bool getCfgString(const json& cfg, const char* name, std::function<void(const char* c)> f) {
+    if (cfg.contains(name) && cfg[name].is_string()) {
+        f(cfg[name].get<std::string>().c_str());
+        return true;
     }
+    return false;
+}
 
-    if (cfg.contains("node")) {
-        string localNode = cfg["node"];
-        if (!localNode.empty()) {
-            bridge10.setLocalNodeNumber(localNode.c_str());
-            // #### TODO: MULTIPLE NODES AS SOME POINT
-            iax2Channel1.setPokeNodeNumber(localNode.c_str());
+static bool getCfgUint(const json& cfg, const char* name, std::function<void(unsigned u)> f) {
+    if (cfg.contains(name) && cfg[name].is_string()) {
+        try {
+            f(std::stoi(cfg[name].get<std::string>()));
+            return true;
+        } catch (std::exception&) {
         }
     }
+    return false;
+}
 
-    // Kerchunk filter configuration
-    if (cfg.contains("kfnodes")) {
-        // The nodes are comma-separated
-        string kfnodes = cfg["kfnodes"].get<std::string>();
+static bool cfgFlag(const json& cfg, const char* name) {
+    bool on = false;
+    getCfgString(cfg, name, [&on](const char* c) { on = strcmp(c, "1") == 0; });
+    return on;
+}
+
+/**
+ * Takes the configuration document (JSON) and applies it to the entire system. 
+ * This is called at the start and any time that the configuration changes.
+ */
+int configHandler(Log& log, const json& cfg, WebUi& webUi, LineIAX2& iax2Channel1, 
+    AppAuthValidator& appAuthValidator, LocalAuthenticatorStd& locAuth,
+    LineRadioWin& radio2, Bridge& bridge10, int iaxPortOverride) {
+
+    webUi.setConfig(cfg);
+
+    getCfgString(cfg, "callsign", [&radio2](const char* c) { radio2.setCallsign(c); });
+    getCfgUint(cfg, "hangDelay",  [&radio2](unsigned i) { radio2.setHangDelay(i); });
+    getCfgString(cfg, "courtesyTone", [&radio2](const char* c) { radio2.setCourtesyTone(c); });
+    getCfgUint(cfg, "courtesyDelay",  [&radio2](unsigned i) { radio2.setCourtesyDelay(i); });
+    getCfgUint(cfg, "rxDelay",  [&radio2](unsigned i) { radio2.setCaptureDelay(i); });
+
+    getCfgString(cfg, "node", [&log, &bridge10, &iax2Channel1](const char* localNode) {
+        if (localNode[0] != 0) {
+            log.important("Local node is %s", localNode);
+            bridge10.setLocalNodeNumber(localNode);
+            iax2Channel1.setPokeNodeNumber(localNode);
+        }
+    });
+
+    // Kerchunk filter: the nodes are comma-separated
+    getCfgString(cfg, "kfnodes", [&bridge10](const char* kfnodes) {
         vector<string> l;
-        // This is a comma-delimited list
         std::istringstream tokenStream(kfnodes);
         string token;
         while (std::getline(tokenStream, token, ',')) {
             trim(token);
-            if (token.empty())
-                continue;
-            l.push_back(token);
+            if (!token.empty())
+                l.push_back(token);
         }
         bridge10.setKerchunkFilterNodes(l);
+    });
+    getCfgUint(cfg, "kfdelay", [&bridge10](unsigned i) { bridge10.setKerchunkFilterDelayMs(i); });
+
+    getCfgString(cfg, "callsign", [&iax2Channel1](const char* c) { iax2Channel1.setCallSign(c); });
+    getCfgString(cfg, "privateKey", [&iax2Channel1](const char* c) { iax2Channel1.setPrivateKey(c); });
+    // (optional: a file of the nodes that may connect without registering)
+    getCfgString(cfg, "authFile", [&locAuth](const char* c) { if (c[0]) locAuth.load(c); });
+
+    // ASL App Authentication: lets the AllStarLink apps connect
+    const bool appAuth = cfgFlag(cfg, "appAuth");
+    iax2Channel1.setAppAuthValidator(appAuth ? &appAuthValidator : 0);
+    log.info("App connections %s", appAuth ? "enabled" : "disabled");
+
+    const bool g722 = cfgFlag(cfg, "codecG722");
+    setCodecEnabled(CODECType::IAX2_CODEC_G722, g722);
+    log.info("G.722 CODEC %s", g722 ? "enabled" : "disabled");
+
+    const bool opus = cfgFlag(cfg, "codecOpus");
+    setCodecEnabled(CODECType::IAX2_CODEC_OPUS, opus);
+    log.info("Opus CODEC %s", opus ? "enabled" : "disabled");
+
+    const bool slin48 = cfgFlag(cfg, "codecSlin48");
+    setCodecEnabled(CODECType::IAX2_CODEC_SLIN_48K, slin48);
+    log.info("48K linear CODEC %s", slin48 ? "enabled" : "disabled");
+
+    int iaxPort = iaxPortOverride;
+    if (iaxPort == 0) {
+        if (!cfg["iaxPort"].is_string())
+            throw invalid_argument("iaxPort is missing/invalid");
+        iaxPort = std::stoi(cfg["iaxPort"].get<std::string>());
     }
-
-    if (cfg.contains("kfdelay")) {
-        // The nodes are comma-separated
-        string kfdelay = cfg["kfdelay"].get<std::string>();
-        bridge10.setKerchunkFilterDelayMs(stoi(kfdelay));
-    }
-
-    if (!cfg["iaxPort"].is_string())
-        throw invalid_argument("iaxPort is missing/invalid");
-
-    int rc;
-    rc = iax2Channel1.open(AF_INET, std::stoi(cfg["iaxPort"].get<std::string>()));
-    if (rc < 0) {
+    int rc = iax2Channel1.open(AF_INET, iaxPort);
+    if (rc < 0) 
         log.error("Failed to open IAX2 line %d", rc);
-    }
-    /*
-    //if (!cfg["sdrcSerialDevice"].is_string()) {
-        rc = sdrcLine5.open("/dev/ttyUSB0");
-        if (rc < 0) {
-            log.error("Failed to open SDRC line %d", rc);
-        }
-    //}
-    */
-    string setupMode = cfg["setupMode"].get<std::string>();
+    else
+        log.important("Opened IAX connection on port %d", iaxPort);
 
-    // ----- ASL Compatibility Mode -----------------------------------
+    string setupMode;
+    if (cfg.contains("setupMode") && cfg["setupMode"].is_string())
+        setupMode = cfg["setupMode"].get<std::string>();
 
-    if (setupMode.empty() || setupMode == "0") {
-
-        // Resolve the audio device
-        string aslAudioDevice = cfg["aslAudioDevice"].get<std::string>();
-        /*
-        if (aslAudioDevice.starts_with("usb ")) {
-            int alsaCard;
-            string ossDevice;
-            int rc2 = querySoundMap(aslAudioDevice.substr(4).c_str(), alsaCard, ossDevice);
-            if (rc2 < 0) {
-                log.error("Unable to resolve sound device %d", rc2);
-            } 
-            else {
-                log.info("Audio %s mapped to ALSA card %d", 
-                    aslAudioDevice.c_str(), alsaCard);                         
-
-                // NOTE: ASL uses 0-1000 scale
-                if (!cfg["aslTxMixASet"].is_string())
-                    throw invalid_argument("aslTxMixASet is missing/invalid");
-                int txMixASet = std::stoi(cfg["aslTxMixASet"].get<std::string>());
-
-                if (!cfg["aslTxMixBSet"].is_string())
-                    throw invalid_argument("aslTxMixBSet is missing/invalid");
-                int txMixBSet = std::stoi(cfg["aslTxMixBSet"].get<std::string>());
-                
-                if (!cfg["aslRxMixerSet"].is_string())
-                    throw invalid_argument("aslRxMixerSet is missing/invalid");
-                int rxMixerSet = std::stoi(cfg["aslRxMixerSet"].get<std::string>());
-
-                rc = radio2.open(alsaCard, txMixASet, txMixBSet, rxMixerSet);
-                if (rc < 0) {
-                    if (rc == -12)
-                        log.error("Unable to open sound device, busy");
-                    else 
-                        log.error("Unable to open sound device");
-                    return -1;
-                }
-            }
-        }
-        */
-
-        if (!cfg["duplexmode"].is_string())
-            throw invalid_argument("duplexmode is missing/invalid");
-        int duplexMode = std::stoi(cfg["duplexmode"].get<std::string>());
-
-        if (!cfg["echogain"].is_string())
-            throw invalid_argument("echogain is missing/invalid");
-        float echoGainDb = std::stof(cfg["echogain"].get<std::string>());
-
-        rc = radio2.open(0, 0, duplexMode == 1, echoGainDb);
-        if (rc < 0) {
-            if (rc == -12)
-                log.error("Unable to open sound device, busy");
-            else 
-                log.error("Unable to open sound device");
-            return -1;
-        }
-
-        // Resolve the COS signal
-        string aslCosFrom = cfg["aslCosFrom"].get<std::string>();
-        /*
-        if (aslAudioDevice.starts_with("usb ") && aslCosFrom.starts_with("usb")) {
-
-            string cosSignalDevice;
-            int rc3 = queryHidMap(aslAudioDevice.substr(4).c_str(), cosSignalDevice);
-            if (rc3 < 0) {
-                log.error("Unable to resolve HID device %d", rc3);
-                return -1;
-            } 
-            else {
-                log.info("HID %s mapped to %s", aslAudioDevice.c_str(),
-                    cosSignalDevice.c_str());
-                rc = signalIn3.openHid(cosSignalDevice.c_str());
-                if (rc < 0) {
-                    log.error("Failed to open HID signal connection %d", rc);
-                    return -1;
-                }
-            }
-
-            // ##### TODO: DEAL WITH INVERT
-        }
-        */
-    }
-    else {
+    if (!setupMode.empty() && setupMode != "0") {
         log.error("Setup mode invalid: %s", setupMode.c_str());
+        return -1;
+    }
+
+    // The PC's default sound devices. Duplex mode 1 is the local echo.
+    unsigned duplexMode = 0;
+    getCfgUint(cfg, "duplexmode", [&duplexMode](unsigned i) { duplexMode = i; });
+    float echoGainDb = 0;
+    getCfgString(cfg, "echogain", [&echoGainDb](const char* c) { 
+        try { echoGainDb = std::stof(c); } catch (std::exception&) { } });
+
+    rc = radio2.open(0, 0, duplexMode == 1, echoGainDb);
+    if (rc < 0) {
+        if (rc == -12)
+            log.error("Unable to open sound device, busy");
+        else 
+            log.error("Unable to open sound device");
         return -1;
     }
 

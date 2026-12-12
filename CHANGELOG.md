@@ -1,5 +1,20 @@
 # Change Log
 
+## 2026-12-12 (borris84 fork)
+
+* Brought up to date with the rest of Ampersand (the current amp-core): G.722, Opus, GSM and 
+48K linear CODECs (each can be turned on in the configuration), ASL App Authentication, 
+private keys, courtesy tone and hang time settings, the log page, and the current bridge,
+jitter buffer and IAX2 code.
+* Builds for both x64 and arm64 (Windows on ARM), as GitHub releases with stable download
+links (amp-win-x64.zip, amp-win-arm64.zip).
+* curl now uses Windows' own TLS (Schannel), and everything is linked statically: 
+Ampersand.exe needs no other DLLs.
+* The microphone audio goes through the same processing as on Linux (the receive audio
+delay, DTMF, and the time stamps of the frames).
+* The configuration page leaves out the settings that only apply on Linux (USB radio 
+interfaces, EchoLink, SA818).
+
 ## 20250512
 
 * Cleaned up a logic error with re-transmit, not holding all messages (except ACK)

@@ -69,8 +69,7 @@ LineRadioWin::LineRadioWin(Log& log, Clock& clock, MessageConsumer& consumer,
     unsigned signalDestLineId, unsigned networkDestLineId)
 :   LineRadio(log, clock, consumer, busId, callId, destBusId, destCallId, signalDestLineId, 
     networkDestLineId),
-    _run(true),
-    _captureEnabled(false) {
+    _run(true) {
 
     // Get the audio threads running
     unsigned int threadID;
@@ -95,14 +94,7 @@ void LineRadioWin::close() {
 }
 
 void LineRadioWin::consume(const Message& msg) {
-
-    // Some extra stuff done with the COS signals
-    if (msg.isSignal(Message::SignalType::COS_ON)) {
-        _captureEnabled.store(true);
-    } else if (msg.isSignal(Message::SignalType::COS_OFF)) {
-        _captureEnabled.store(false);
-    }
-    
+    // (LineRadio follows the COS signals)
     LineRadio::consume(msg);
 }
 
@@ -111,41 +103,17 @@ void LineRadioWin::consume(const Message& msg) {
  */
 bool LineRadioWin::run2() {
 
-    // Deal with captured audio streaming in from the audio thread
+    // Captured audio streaming in from the audio thread. LineRadio takes it from 
+    // here (the COS decides what is sent on, and it keeps the time stamps and the 
+    // statistics), just as with the USB interface on Linux.
     unsigned frameCount = 0;
-
-    // A thread-safe atomic pull from the capture queue
     PCM16Frame frame;
+    // A thread-safe atomic pull from the capture queue
     while (_captureQueueMTSafe.try_pop(frame)) {
-
         assert(frame.size() == BLOCK_SIZE_48K);
-
-        uint32_t nowMs = _clock.time();
-        if (_captureCount == 0)
-            _captureStartMs = nowMs;
-        _captureCount++;
-
-        // Transition detect, the beginning of a capture "run"
-        if (!_capturing) {
-            _capturing = true;
-            // Force a synchronization of the actual system clock and 
-            // the timestamps that will be put on the generated frames.
-            _captureStartMs = nowMs;
-            _captureCount = 0;
-            _captureStart();
-        }
-
-        _lastCapturedFrameMs = _clock.time();
-
-        // Here is where statistics and possibly recording happens
-        _analyzeCapturedAudio(frame.data(), BLOCK_SIZE_48K);
-
-        // Here is where the actual processing of the new block happens
         _processCapturedAudio(frame.data(), BLOCK_SIZE_48K);
-
         frameCount++;
     }
-
     return frameCount > 0;
 }
 
@@ -428,9 +396,10 @@ unsigned LineRadioWin::_captureThread() {
 
         // Send as many full frames back if possible
         while (_captureBufferSize >= BLOCK_SIZE_48K) {
-            // Send the oldest complete block of audio IF THE COS IS ENABLED
-            if (_captureEnabled.load()) 
-                _captureQueueMTSafe.push(PCM16Frame(_captureBuffer, BLOCK_SIZE_48K));
+            // Send the oldest complete block of audio. All of it goes, so that 
+            // LineRadio's capture delay (rxDelay) stays full; LineRadio drops 
+            // what comes while the COS is off.
+            _captureQueueMTSafe.push(PCM16Frame(_captureBuffer, BLOCK_SIZE_48K));
 
             // If there is anything left over then shift left - overlapping move
             if (_captureBufferSize > BLOCK_SIZE_48K) 

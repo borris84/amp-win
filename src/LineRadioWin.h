@@ -64,15 +64,12 @@ private:
     unsigned _captureThread();
 
     std::atomic<bool> _run;
-    std::atomic<bool> _captureEnabled;
 
     HANDLE _playThreadH = 0;
     // This queue passes play audio out to the audio thread
     threadsafequeue<PCM16Frame> _playQueueMTSafe;
 
     HANDLE _captureThreadH = 0;
-    uint32_t _captureStartMs = 0;
-    uint32_t _captureCount = 0;
     // This queue passes capture audio out of the audio thread
     threadsafequeue<PCM16Frame> _captureQueueMTSafe;
     static const unsigned MAX_CAPTURE_BUFFER_SIZE = BLOCK_SIZE_48K * 4;

@@ -1,12 +1,12 @@
 [submodule "amp-core"]
 	path = amp-core
-	url = https://github.com/Ampersand-ASL/amp-core.git
+	url = https://github.com/borris84/amp-core.git
 [submodule "kc1fsz-tools-cpp"]
 	path = kc1fsz-tools-cpp
-	url = https://github.com/brucemack/kc1fsz-tools-cpp.git
+	url = https://github.com/borris84/kc1fsz-tools-cpp.git
 [submodule "itu-g711-codec"]
 	path = itu-g711-codec
-	url = https://github.com/brucemack/itu-g711-codec.git
+	url = https://github.com/borris84/itu-g711-codec.git
 [submodule "cmsis-dsp-mock"]
 	path = cmsis-dsp-mock
 	url = https://github.com/brucemack/cmsis-dsp-mock.git
@@ -31,3 +31,6 @@
 [submodule "base64.c"]
 	path = base64.c
 	url = https://github.com/joedf/base64.c.git
+[submodule "libg722"]
+	path = libg722
+	url = https://github.com/sippy/libg722.git

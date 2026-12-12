@@ -51,7 +51,10 @@ Network Setup (IPv6)
 Installation Instructions (Windows)
 ===================================
 
-Download the latest package from here: [https://ampersand-asl.s3.us-west-1.amazonaws.com/releases/amp-win-20260513-x86_64.zip](https://ampersand-asl.s3.us-west-1.amazonaws.com/releases/amp-win-20260513-x86_64.zip).
+Download the latest release:
+
+* Most PCs (Intel or AMD): [amp-win-x64.zip](https://github.com/borris84/amp-win/releases/latest/download/amp-win-x64.zip)
+* ARM PCs (Snapdragon, Surface Pro X): [amp-win-arm64.zip](https://github.com/borris84/amp-win/releases/latest/download/amp-win-arm64.zip)
 
 Unzip the .zip file in convenient location.
 
@@ -74,6 +77,8 @@ contain special characters.
 * --config (defaults $USERPROFILE/amp-win.json). Used to change the location of the configuration file.
 * --trace Used to turn on extended network tracing.
 * --capture Used to turn on network packet capture.
+* --iaxport Used to override the IAX port in the configuration.
+* --callnode Used to connect to a node as soon as the server starts.
 
 The --httppwd option us useful in cases where the Ampersand server is running 
 on an insecure network. The command would look like this:
@@ -90,6 +95,16 @@ that looks like this:
 
 This configuration should be very consistent with that used on the ASL system. Fill 
 in your node number, password, and IAX port number. All other defaults should be enough to get you started.
+
+Under Advanced Settings:
+
+* **App Connections** lets the AllStarLink apps connect to your node (ASL App Authentication).
+* **G.722**, **Opus** and **48K Linear** are the wideband CODECs. They are used when the other
+node offers them too; otherwise the call falls back to the usual ones (ulaw, slin16, GSM).
+* **Private Key** is the node's ED25519 key, if it has one.
+
+The settings for USB radio interfaces, EchoLink and SA818 radios are only on Linux, so they
+aren't shown here.
 
 > [!IMPORTANT]
 > At the moment there is no support for selecting audio input/output devices on the 

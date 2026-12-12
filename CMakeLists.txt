@@ -14,124 +14,127 @@
 # You should have received a copy of the GNU General Public License
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 #
-cmake_minimum_required(VERSION 3.13)
-set(CMAKE_C_STANDARD 17)
+# Builds Ampersand for Windows (x64 and arm64) with MinGW-w64 (GCC or Clang).
+#
+# The libraries (curl, Opus, libgsm) are linked statically from AMP_DEPS, the
+# prefix scripts/build-deps.sh installs them in, so the .exe needs nothing else.
+cmake_minimum_required(VERSION 3.16)
+project(amp-win C CXX)
+
+set(CMAKE_C_STANDARD 11)
 set(CMAKE_CXX_STANDARD 23)
-project(amp-win C CXX ASM)
 
-add_compile_options(-DCURL_STATICLIB -fstack-protector-all -Wall -Wpedantic -g)
+set(AMP_DEPS "${CMAKE_CURRENT_SOURCE_DIR}/deps" CACHE PATH
+  "Where scripts/build-deps.sh installed curl, Opus and libgsm")
 
-# ----- Make resource objects ------------------------------------------------
+# A release build is given its version (the release workflow passes the tag)
+if(AMP_RELEASE_VERSION)
+  add_compile_definitions(AMP_RELEASE_VERSION="${AMP_RELEASE_VERSION}")
+endif()
 
-# xxd -n _www_index_html -i ../amp-core/www/index.html resource-amp-core-www-index.c
+# (_POSIX_THREAD_SAFE_FUNCTIONS: MinGW's localtime_r and gmtime_r)
+add_compile_definitions(CURL_STATICLIB _WIN32_WINNT=0x0A00 WIN32_LEAN_AND_MEAN NOMINMAX
+  _POSIX_THREAD_SAFE_FUNCTIONS=200112L)
+add_compile_options(-Wall -g -O2)
 
-# Converting an html file into a .c file. The temporary .c file is 
-# created in the build directory.
-set(RESOURCE0 "${CMAKE_CURRENT_SOURCE_DIR}/amp-core/www/index.html")
-set(OBJECT0 "${CMAKE_CURRENT_BINARY_DIR}/resource-amp-core-www-index-html.c")
-set(NAME0 "_amp_core_www_index_html")
-add_custom_command(
-    OUTPUT ${OBJECT0}
-    COMMAND xxd
-    ARGS 
-        -n ${NAME0}
-        -i 
-        ${RESOURCE0}
-        ${OBJECT0}
-    DEPENDS ${RESOURCE0}
-)
+# ----- Resources compiled into the program ------------------------------------
 
-set(RESOURCE1 "${CMAKE_CURRENT_SOURCE_DIR}/amp-core/www/config.html")
-set(OBJECT1 "${CMAKE_CURRENT_BINARY_DIR}/resource-amp-core-www-config-html.c")
-set(NAME1 "_amp_core_www_config_html")
-add_custom_command(
-    OUTPUT ${OBJECT1}
-    COMMAND xxd
-    ARGS 
-        -n ${NAME1}
-        -i 
-        ${RESOURCE1}
-        ${OBJECT1}
-    DEPENDS ${RESOURCE1}
-)
+find_program(XXD xxd REQUIRED)
 
-set(RESOURCE2 "${CMAKE_CURRENT_SOURCE_DIR}/amp-core/www/main.css")
-set(OBJECT2 "${CMAKE_CURRENT_BINARY_DIR}/resource-amp-core-www-main-css.c")
-set(NAME2 "_amp_core_www_main_css")
-add_custom_command(
-    OUTPUT ${OBJECT2}
-    COMMAND xxd
-    ARGS 
-        -n ${NAME2}
-        -i 
-        ${RESOURCE2}
-        ${OBJECT2}
-    DEPENDS ${RESOURCE2}
-)
+# Turns a file into a C array called <name> (and <name>_len)
+function(amp_resource target file name)
+  set(out "${CMAKE_CURRENT_BINARY_DIR}/resource-${name}.c")
+  add_custom_command(OUTPUT ${out}
+    COMMAND ${XXD} -n ${name} -i ${file} ${out}
+    DEPENDS ${file})
+  target_sources(${target} PRIVATE ${out})
+endfunction()
 
-# In order to simplify distribution, the Windows binary incorporates the
-# CA CERTS file as a static resources. This is downloaded from the CURL
-# website, which is in turn refreshed from Mozilla.
-# 
-# See: https://curl.se/docs/caextract.html
-# 
-# What happens here is that we download the .pem file and then turn it 
-# into a static C array using xxd.
-#
-# The array is called "curl_cacerts."
-#
-add_custom_command(OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/cacerts.h
-  COMMAND wget https://curl.se/ca/cacert.pem -O ${CMAKE_CURRENT_BINARY_DIR}/cacerts.pem
-  COMMAND xxd -n curl_cacerts -i ${CMAKE_CURRENT_BINARY_DIR}/cacerts.pem ${CMAKE_CURRENT_BINARY_DIR}/cacerts.h
-  COMMENT "Fetching CACERTS"
-  VERBATIM
-)
-add_custom_target(cacerts DEPENDS ${CMAKE_CURRENT_BINARY_DIR}/cacerts.h)
+# The CA certificates (from curl's site, which takes them from Mozilla) that
+# amp-core's HTTPS requests are checked against, as the array curl_cacerts
+set(CACERTS_C "${CMAKE_CURRENT_BINARY_DIR}/cacerts.c")
+set(CACERTS_H "${CMAKE_CURRENT_BINARY_DIR}/cacerts.h")
+add_custom_command(OUTPUT ${CACERTS_C} ${CACERTS_H}
+  COMMAND ${CMAKE_COMMAND} -DOUT_DIR=${CMAKE_CURRENT_BINARY_DIR} 
+    -P ${CMAKE_CURRENT_SOURCE_DIR}/cmake/embed-cacerts.cmake
+  DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/cmake/embed-cacerts.cmake
+  COMMENT "Fetching the CA certificates")
+add_custom_target(cacerts DEPENDS ${CACERTS_C} ${CACERTS_H})
 
-# ----- The Web UI version ---------------------------------------------------
+# ----- amp-win ----------------------------------------------------------------
 
 add_executable(amp-win
   src/main.cpp
   src/config-handler.cpp
   src/service-thread.cpp
   src/LineRadioWin.cpp
-  amp-core/src/ConfigPoller.cpp
+  src/LocalAuthenticatorStd.cpp
   amp-core/src/EventLoop.cpp
   amp-core/src/Message.cpp
   amp-core/src/Line.cpp
   amp-core/src/LineRadio.cpp
   amp-core/src/LineIAX2.cpp
+  amp-core/src/LineIAX2_base.cpp
+  amp-core/src/PrivateNodes.cpp
   amp-core/src/LineParrot.cpp
+  amp-core/src/SubAudibleDetector.cpp
+  amp-core/src/ParrotSummary.cpp
+  amp-core/src/WavArchive.cpp
+  amp-core/src/SquelchTrim.cpp
+  amp-core/src/PlaybackQueue.cpp
+  amp-core/src/AudioFile.cpp
   amp-core/src/IAX2FrameFull.cpp
   amp-core/src/IAX2Util.cpp
   amp-core/src/RegisterTask.cpp
   amp-core/src/StatsTask.cpp
+  amp-core/src/NodeCommands.cpp
+  amp-core/src/NodeLists.cpp
   amp-core/src/Transcoder_G711_ULAW.cpp
   amp-core/src/Transcoder_SLIN_48K.cpp
   amp-core/src/Transcoder_SLIN_16K.cpp
   amp-core/src/Transcoder_SLIN_8K.cpp
   amp-core/src/Transcoder_G726.cpp
+  amp-core/src/Transcoder_GSM.cpp
+  amp-core/src/Transcoder_G722.cpp
+  amp-core/src/Transcoder_Opus.cpp
+  amp-core/src/RtcpPackets.cpp
+  amp-core/src/AppAuthValidatorCurl.cpp
   amp-core/src/Bridge.cpp
+  amp-core/src/BridgeLinks.cpp
+  amp-core/src/BridgeTrunks.cpp
+  amp-core/src/BridgeRxTimeout.cpp
+  amp-core/src/BridgeBridging.cpp
   amp-core/src/BridgeCall.cpp
   amp-core/src/BridgeIn.cpp
   amp-core/src/BridgeOut.cpp
+  amp-core/src/NodeDatabase.cpp
+  amp-core/src/FileRefresher.cpp
+  amp-core/src/CallCountries.cpp
+  amp-core/src/CallerLanguages.cpp
+  amp-core/src/LinksFile.cpp
+  amp-core/src/HubActions.cpp
+  amp-core/src/ProgramUtils.cpp
   amp-core/src/Resampler.cpp
-  amp-core/src/WebUi.cpp
-  amp-core/src/KerchunkFilter.cpp
+  amp-core/src/ConfigPoller.cpp
   amp-core/src/MultiRouter.cpp
+  amp-core/src/WebUi.cpp
+  amp-core/src/WebUi_2.cpp
   amp-core/src/ThreadUtil.cpp
   amp-core/src/TraceLog.cpp
-  amp-core/src/ProgramUtils.cpp
+  amp-core/src/KerchunkFilter.cpp
+  amp-core/src/TTSServiceSimple.cpp
   kc1fsz-tools-cpp/src/Common.cpp
   kc1fsz-tools-cpp/src/NetUtils.cpp
   kc1fsz-tools-cpp/src/DTMFDetector2.cpp
   kc1fsz-tools-cpp/src/MicroDNS.cpp
   kc1fsz-tools-cpp/src/StdPollTimer.cpp
-  kc1fsz-tools-cpp/src/fixed_math.cpp  
-  kc1fsz-tools-cpp/src/linux/StdClock.cpp
-  kc1fsz-tools-cpp/src/win32/Win32MTLog.cpp
-  kc1fsz-tools-cpp/src/md5/md5c.c
+  kc1fsz-tools-cpp/src/fixed_math.cpp
   kc1fsz-tools-cpp/src/TaggedBuffer.cpp
+  kc1fsz-tools-cpp/src/StateMachine.cpp
+  kc1fsz-tools-cpp/src/linux/StdClock.cpp
+  kc1fsz-tools-cpp/src/linux/StdClock2.cpp
+  kc1fsz-tools-cpp/src/linux/FileUtils.cpp
+  kc1fsz-tools-cpp/src/md5/md5c.c
   itu-g711-codec/src/codec.cpp
   itu-g711-codec/src/Plc.cpp
   cmsis-dsp-mock/src/main.cpp
@@ -154,73 +157,63 @@ add_executable(amp-win
   g726-codec/src/g711.c
   g726-codec/src/g72x.c
   g726-codec/src/g726_32.c
+  libg722/g722_encode.c
+  libg722/g722_decode.c
   base64.c/base64.c
-  cacerts.h
-# Here is where the resources are added to the binary
-  ${OBJECT0}
-  ${OBJECT1}
-  ${OBJECT2}
+  ${CACERTS_C}
 )
 add_dependencies(amp-win cacerts)
+set_target_properties(amp-win PROPERTIES OUTPUT_NAME Ampersand)
 
-target_include_directories(amp-win PRIVATE src)
-target_include_directories(amp-win PRIVATE include)
-target_include_directories(amp-win PRIVATE kc1fsz-tools-cpp/include)
-target_include_directories(amp-win PRIVATE itu-g711-codec/src)
-target_include_directories(amp-win PRIVATE cmsis-dsp-mock/include)
-target_include_directories(amp-win PRIVATE amp-core/src)
-target_include_directories(amp-win PRIVATE amp-core/include)
-target_include_directories(amp-win PRIVATE kc1fsz-sdrc/sw/include)
-target_include_directories(amp-win PRIVATE kc1fsz-sdrc/sw/src)
-target_include_directories(amp-win PRIVATE ed25519/src)
-target_include_directories(amp-win PRIVATE json/include)
-target_include_directories(amp-win PRIVATE cpp-httplib)
-target_include_directories(amp-win PRIVATE argparse/include)
-target_include_directories(amp-win PRIVATE g726-codec/src)
-target_include_directories(amp-win PRIVATE base64.c)
+amp_resource(amp-win ${CMAKE_CURRENT_SOURCE_DIR}/amp-core/www/index.html _amp_core_www_index_html)
+amp_resource(amp-win ${CMAKE_CURRENT_SOURCE_DIR}/amp-core/www/config.html _amp_core_www_config_html)
+amp_resource(amp-win ${CMAKE_CURRENT_SOURCE_DIR}/amp-core/www/main.css _amp_core_www_main_css)
+amp_resource(amp-win ${CMAKE_CURRENT_SOURCE_DIR}/amp-core/www/log.html _amp_core_www_log_html)
+# The audio clips are already C arrays
+file(GLOB AMP_CLIPS ${CMAKE_CURRENT_SOURCE_DIR}/amp-core/clips/resource_amp_core_clips_*.c)
+target_sources(amp-win PRIVATE ${AMP_CLIPS})
 
-# Needed for the cacert.h
-target_include_directories(amp-win PRIVATE ${CMAKE_CURRENT_BINARY_DIR})
-
-target_link_options(amp-win PRIVATE -static-libgcc -static-libstdc++)
-# Needed to expand the size of the stack in the MinGW environment
-target_link_options(amp-win PRIVATE -Wl,--stack,4096000)
-target_link_libraries(amp-win -lws2_32 -lole32)
-# Created using:  pkg-config.exe --libs --static libcurl
-target_link_libraries(amp-win -static -lcurl -lssl -lcrypto -lz -lwldap32 -lws2_32 -liphlpapi -lbcrypt -ladvapi32 -lcrypt32 -lsecur32 -lssh2 -lws2_32 -lz -lbrotlidec -lbrotlicommon -lzstd -lnghttp2 -lngtcp2 -lngtcp2_crypto_ossl -L/lib -lssl -lcrypto -lws2_32 -lgdi32 -lcrypt32 -lnghttp3 -lpsl -lunistring -lws2_32 -liconv -lidn2 -liconv -lunistring)
-
-# ----- hello-audio ----------------------------------------------------
-
-add_executable(hello-audio EXCLUDE_FROM_ALL
-  src/tests/hello-audio-1.cpp
+target_include_directories(amp-win PRIVATE
+  src
+  include
+  ${CMAKE_CURRENT_BINARY_DIR}
+  ${AMP_DEPS}/include
+  kc1fsz-tools-cpp/include
+  itu-g711-codec/src
+  cmsis-dsp-mock/include
+  amp-core/src
+  amp-core/include
+  kc1fsz-sdrc/sw/include
+  kc1fsz-sdrc/sw/src
+  ed25519/src
+  json/include
+  cpp-httplib
+  argparse/include
+  g726-codec/src
+  libg722
+  base64.c
 )
-target_include_directories(hello-audio PRIVATE src)
-target_include_directories(hello-audio PRIVATE include)
-target_include_directories(hello-audio PRIVATE kc1fsz-tools-cpp/include)
-target_link_libraries(hello-audio -lws2_32 -lcurl -lwinmm)
-target_link_options(hello-audio PRIVATE -mwindows)
 
-# ----- hello-audio-2 ----------------------------------------------------
+target_link_directories(amp-win PRIVATE ${AMP_DEPS}/lib)
+# Everything static, so Ampersand.exe needs only Windows' own DLLs
+target_link_options(amp-win PRIVATE -static
+  $<$<CXX_COMPILER_ID:GNU>:-static-libgcc -static-libstdc++>
+  # A bigger stack for the main thread (the bridge keeps large things on it)
+  -Wl,--stack,8388608
+  # A release has no debugging symbols
+  $<$<CONFIG:Release>:-s>)
+target_link_libraries(amp-win PRIVATE curl opus gsm
+  ws2_32 iphlpapi bcrypt crypt32 secur32 advapi32 normaliz wldap32
+  ole32 uuid winmm)
+
+# ----- Small test programs (not built by default) -----------------------------
+
+add_executable(hello-audio EXCLUDE_FROM_ALL src/tests/hello-audio-1.cpp)
+target_include_directories(hello-audio PRIVATE src include kc1fsz-tools-cpp/include)
+target_link_libraries(hello-audio PRIVATE ws2_32 winmm)
 
 add_executable(hello-audio-2 EXCLUDE_FROM_ALL
   src/tests/hello-audio-2.cpp
-  kc1fsz-tools-cpp/src/linux/StdClock.cpp
-)
-target_include_directories(hello-audio-2 PRIVATE src)
-target_include_directories(hello-audio-2 PRIVATE include)
-target_include_directories(hello-audio-2 PRIVATE kc1fsz-tools-cpp/include)
-target_link_libraries(hello-audio-2 -lole32)
-target_link_options(hello-audio-2 PRIVATE -mwindows)
-
-# ----- hello-http-server -------------------------------------------------
-
-add_executable(hello-http-server EXCLUDE_FROM_ALL
-  src/demos/hello-http-server.cpp
-  kc1fsz-tools-cpp/src/linux/StdClock.cpp
-)
-target_include_directories(hello-http-server PRIVATE src)
-target_include_directories(hello-http-server PRIVATE include)
-target_include_directories(hello-http-server PRIVATE kc1fsz-tools-cpp/include)
-target_include_directories(hello-http-server PRIVATE cpp-httplib)
-target_link_libraries(hello-http-server -lws2_32)
-target_link_options(hello-http-server PRIVATE -mwindows)
+  kc1fsz-tools-cpp/src/linux/StdClock.cpp)
+target_include_directories(hello-audio-2 PRIVATE src include kc1fsz-tools-cpp/include)
+target_link_libraries(hello-audio-2 PRIVATE ole32)

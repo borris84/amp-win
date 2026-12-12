@@ -25,10 +25,11 @@ namespace kc1fsz {
 class Log;
 class LineIAX2;
 class LineRadioWin;
+class AppAuthValidator;
+class LocalAuthenticatorStd;
 
 namespace amp {
 
-class SignalIn;
 class Bridge;
 class WebUi;
 
@@ -36,10 +37,13 @@ class WebUi;
  * Transfers the configuration settings in a JSON document to all of the 
  * various components in the system.
  *
+ * @param iaxPortOverride The IAX port from the command line, or 0 to use the
+ * one in the configuration.
  * @throws json::exception On a JSON error (i.e. missing element)
  */
 int configHandler(Log& log, const json& cfg, WebUi& webUi, LineIAX2& iax2Channel1, 
-    LineRadioWin& radio2, Bridge& bridge10);
+    AppAuthValidator& appAuthValidator, LocalAuthenticatorStd& locAuth,
+    LineRadioWin& radio2, Bridge& bridge10, int iaxPortOverride);
 
 }
 
