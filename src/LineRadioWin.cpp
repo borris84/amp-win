@@ -20,6 +20,8 @@
 #include <winsock2.h>
 #include <mmdeviceapi.h>
 #include <audioclient.h>
+// _beginthreadex
+#include <process.h>
 
 #include <iostream>
 #include <cassert>
