@@ -99,8 +99,7 @@ in your node number, password, and IAX port number. All other defaults should be
 Under Advanced Settings:
 
 * **App Connections** lets the AllStarLink apps connect to your node (ASL App Authentication).
-* **G.722**, **Opus** and **48K Linear** are the wideband CODECs. They are used when the other
-node offers them too; otherwise the call falls back to the usual ones (ulaw, slin16, GSM).
+* **CODEC Priority**: see below.
 * **Private Key** is the node's ED25519 key, if it has one.
 
 The settings for USB radio interfaces, EchoLink and SA818 radios are only on Linux, so they
@@ -115,6 +114,38 @@ you will likely need to restart the Ampersand Server.
 Here's what my settings look like in the Windows control panel:
 
 ![Windows Sound](win-sound.jpg)
+
+### CODEC Priority
+
+The CODECs the node offers, and the order it prefers them in, are under **CODEC Priority** in
+Advanced Settings on the configuration page. Each CODEC has a check box and **Move up** /
+**Move down** buttons (the list works with a keyboard and a screen reader: focus stays on the
+button you press, and each change is announced). Press **Save** at the bottom of the page.
+
+The default is Opus first: `opus,slin16,slin8,ulaw,g726`. 48K linear is only offered if you
+turn it on, and goes where you put it.
+
+* **Opus** (48 kHz, up to 20 kHz audio): the best choice with nodes that have it. If the
+other node doesn't, the call uses the next one you offer. Holds up well when packets are lost.
+* **48K Linear**: uncompressed 48 kHz (~800 kbps each way per call), only with other
+Ampersand nodes.
+* **G.722** (16 kHz): wideband, with little bandwidth.
+* **16K Linear**, **8K Linear**, **mu-law**, **G.726**: always offered, since nearly every 
+node has them. Their order can be changed.
+
+When a node calls in, its own preference comes first; your order decides when it has none
+that you offer. When your node calls out, it asks for the first CODEC in your list.
+
+In the configuration file it is the `codecPriority` setting: the names, most preferred
+first, separated by commas:
+
+    "codecPriority": "opus,g722,slin16,slin8,ulaw,g726"
+
+The names are `opus`, `slin48`, `g722`, `slin16`, `slin8`, `ulaw` and `g726`. Opus, 48K 
+linear and G.722 are off if they aren't in the list; the others are always offered (any 
+that you leave out go at the end). A file from before this setting keeps what its 
+`codecG722` and `codecSlin48` switches turned on, with Opus first; those switches, and
+`codecOpus`, aren't used any more.
 
 ### Favorites Configuration
 

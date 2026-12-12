@@ -2,10 +2,13 @@
 
 ## 2026-12-12 (borris84 fork)
 
-* Brought up to date with the rest of Ampersand (the current amp-core): G.722, Opus, GSM and 
-48K linear CODECs (each can be turned on in the configuration), ASL App Authentication, 
+* Brought up to date with the rest of Ampersand (the current amp-core): G.722, Opus and 
+48K linear CODECs, ASL App Authentication, 
 private keys, courtesy tone and hang time settings, the log page, and the current bridge,
 jitter buffer and IAX2 code.
+* CODEC priority (codecPriority, and CODEC Priority on the configuration page, which works
+with a keyboard and a screen reader): which CODECs are offered and in what order. Opus is
+first by default; 48K linear only if it is turned on. Outgoing calls ask for the first one.
 * Builds for both x64 and arm64 (Windows on ARM), as GitHub releases with stable download
 links (amp-win-x64.zip, amp-win-arm64.zip).
 * curl now uses Windows' own TLS (Schannel), and everything is linked statically: 

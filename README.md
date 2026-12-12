@@ -1,7 +1,8 @@
 This is the repo that builds Ampersand for Windows: an AllStarLink node on your PC, with your
 microphone and speakers as the radio and a web page (with the PTT button) as the control panel.
 It is a fork of [Ampersand-ASL/amp-win](https://github.com/Ampersand-ASL/amp-win), brought up
-to date with the rest of Ampersand: G.722, Opus, GSM and 48K linear CODECs, ASL App
+to date with the rest of Ampersand: G.722, Opus and 48K linear CODECs (Opus first by default,
+with a CODEC priority list on the configuration page), ASL App
 Authentication, and the current bridge and network code (from [amp-core](https://github.com/borris84/amp-core)).
 
 [Most of the Ampersand project documentation is here](https://mackinnon.info/ampersand/).

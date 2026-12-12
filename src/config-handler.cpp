@@ -110,17 +110,17 @@ int configHandler(Log& log, const json& cfg, WebUi& webUi, LineIAX2& iax2Channel
     iax2Channel1.setAppAuthValidator(appAuth ? &appAuthValidator : 0);
     log.info("App connections %s", appAuth ? "enabled" : "disabled");
 
-    const bool g722 = cfgFlag(cfg, "codecG722");
-    setCodecEnabled(CODECType::IAX2_CODEC_G722, g722);
-    log.info("G.722 CODEC %s", g722 ? "enabled" : "disabled");
-
-    const bool opus = cfgFlag(cfg, "codecOpus");
-    setCodecEnabled(CODECType::IAX2_CODEC_OPUS, opus);
-    log.info("Opus CODEC %s", opus ? "enabled" : "disabled");
-
-    const bool slin48 = cfgFlag(cfg, "codecSlin48");
-    setCodecEnabled(CODECType::IAX2_CODEC_SLIN_48K, slin48);
-    log.info("48K linear CODEC %s", slin48 ? "enabled" : "disabled");
+    // The CODECs offered and their order (ConfigPoller fills it in, Opus first)
+    std::string priority = "opus,slin16,slin8,ulaw,g726";
+    getCfgString(cfg, "codecPriority", [&priority](const char* c) { priority = c; });
+    std::vector<uint64_t> codecs;
+    std::string codecErr;
+    if (!parseCodecPriority(priority, codecs, codecErr)) {
+        log.error("codecPriority: %s; using opus,slin16,slin8,ulaw,g726", codecErr.c_str());
+        parseCodecPriority("opus,slin16,slin8,ulaw,g726", codecs, codecErr);
+    }
+    setCodecPriority(codecs);
+    log.info("CODECs offered, in order: %s", codecPriorityString().c_str());
 
     int iaxPort = iaxPortOverride;
     if (iaxPort == 0) {
