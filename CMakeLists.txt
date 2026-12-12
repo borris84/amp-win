@@ -202,7 +202,8 @@ target_link_options(amp-win PRIVATE -static
   -Wl,--stack,8388608
   # A release has no debugging symbols
   $<$<CONFIG:Release>:-s>)
-target_link_libraries(amp-win PRIVATE curl opus gsm
+# (pthread: winpthreads, which has clock_gettime)
+target_link_libraries(amp-win PRIVATE curl opus gsm pthread
   ws2_32 iphlpapi bcrypt crypt32 secur32 advapi32 normaliz wldap32
   ole32 uuid winmm)
 

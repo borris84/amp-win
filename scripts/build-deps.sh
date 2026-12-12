@@ -62,7 +62,10 @@ cmake --install build-curl > /dev/null
 # Windows on ARM CPU has NEON: so it is assumed.
 OPUS_ARGS=()
 case "$($CC -dumpmachine 2>/dev/null)" in
-    aarch64*|arm64*) OPUS_ARGS=(-DOPUS_MAY_HAVE_NEON=OFF -DOPUS_PRESUME_NEON=ON) ;;
+    # (Opus's headers declare the NEON functions only with OPUS_ARM_MAY_HAVE_NEON_INTR,
+    # which its CMake build sets only with run-time detection)
+    aarch64*|arm64*) OPUS_ARGS=(-DOPUS_MAY_HAVE_NEON=OFF -DOPUS_PRESUME_NEON=ON
+        "-DCMAKE_C_FLAGS=-DOPUS_ARM_MAY_HAVE_NEON -DOPUS_ARM_MAY_HAVE_NEON_INTR") ;;
 esac
 fetch https://downloads.xiph.org/releases/opus/opus-$OPUS_VER.tar.gz $OPUS_SHA
 cmake -S opus-$OPUS_VER -B build-opus "${CMAKE_ARGS[@]}" "${OPUS_ARGS[@]}" \
