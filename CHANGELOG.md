@@ -1,5 +1,11 @@
 # Change Log
 
+## Unreleased (borris84 fork)
+
+* No more pokes to 61057.nodes.allstarlink.org: the node looked it up every 2 minutes
+(logging an error whenever it couldn't) and poked it to keep a firewall hole open, and
+that node is gone. Pokes from other nodes are still answered.
+
 ## 2026-12-12 (borris84 fork)
 
 * Brought up to date with the rest of Ampersand (the current amp-core): G.722, Opus and 

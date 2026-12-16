@@ -61,16 +61,13 @@
 using namespace std;
 using namespace kc1fsz;
 
-static const char* POKE_HOST_NAME = "61057.nodes.allstarlink.org";
-static int POKE_PORT = 4569;
-
 namespace kc1fsz {
     namespace amp {
 /**
  * @param reqQueue A queue of inbound requests from other threads.
  */
 void serviceThread(const std::string* cfgFileName, kc1fsz::Log* loga,
-    const char* version, StatsCounters* counters, copyableatomic<std::string>* pokeAddr,
+    const char* version, StatsCounters* counters,
     threadsafequeue2<MessageCarrier>* reqQueue) {
 
     Log& log = *loga;
@@ -144,50 +141,8 @@ void serviceThread(const std::string* cfgFileName, kc1fsz::Log* loga,
         }
     );
 
-    // This is a timer that does a DNS resolution on the "poke node"
-    // periodically and puts the result into the pokeAddr that is 
-    // shared with the main thread.
-    TimerTask timer1(log, clock, 120, 
-        [&log, pokeAddr]() {
-#ifdef _WIN32
-            // DNS lookup (Windows has no res_query)
-            addrinfo hints = { };
-            hints.ai_family = AF_INET;
-            hints.ai_socktype = SOCK_DGRAM;
-            addrinfo* result = 0;
-            if (getaddrinfo(POKE_HOST_NAME, 0, &hints, &result) != 0 || result == 0) {
-                log.error("Unable to resolve address for %s", POKE_HOST_NAME);
-                return;
-            }
-            char dottedAddr[32];
-            inet_ntop(AF_INET, &((sockaddr_in*)result->ai_addr)->sin_addr, dottedAddr, sizeof(dottedAddr));
-            freeaddrinfo(result);
-#else
-            // DNS lookup
-            unsigned char answer[128];
-            int answerLen;
-            answerLen = res_query(POKE_HOST_NAME, 1, 1, answer, sizeof(answer));
-            if (answerLen < 0) {
-                log.error("Unable to resolve address for %s", POKE_HOST_NAME);
-                return;
-            }
-            uint32_t addr;
-            int rc2 = microdns::parseDNSAnswer_A(answer, answerLen, &addr);
-            if (rc2 < 0) {
-                log.error("Unable to resolve address for %s (2)", POKE_HOST_NAME);
-                return;
-            }
-            char dottedAddr[32];
-            formatIP4Address(addr, dottedAddr, sizeof(dottedAddr));
-#endif
-            char addrAndPort[64];
-            snprintf(addrAndPort, 64, "%s:%d", dottedAddr, POKE_PORT);
-            pokeAddr->set(string(addrAndPort));
-        }
-    );
-
     // Main loop        
-    Runnable2* tasks2[] = { &registerTask, &statsTask, &cfgPoller, &timer1, &timer2 };
+    Runnable2* tasks2[] = { &registerTask, &statsTask, &cfgPoller, &timer2 };
     EventLoop::run(log, clock, 0, 0, tasks2, std::size(tasks2));
 
     // #### TODO: NEED A CLEAN WAY TO EXIT THIS THREAD

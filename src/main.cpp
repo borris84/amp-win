@@ -220,8 +220,6 @@ int main(int argc, const char** argv) {
     // The router (aka "bus") that passes Message objects between everything else
     MultiRouter router(respQueue);
 
-    copyableatomic<std::string> pokeAddr;
-
     // Messages for the service thread
     threadsafequeue2<MessageCarrier> serviceThreadReqQueue;
     QueueConsumer serviceThreadReqQueueConsumer(serviceThreadReqQueue);
@@ -230,7 +228,7 @@ int main(int argc, const char** argv) {
     // The service thread handles the things that aren't time-sensitive:
     // registration, stats, etc.
     std::thread serviceThread(amp::serviceThread, &cfgFileName, &log, VERSION,
-        &statsCounters, &pokeAddr, &serviceThreadReqQueue);
+        &statsCounters, &serviceThreadReqQueue);
 
     // The Bridge is the audio conference. The Lines connect to it.
     amp::Bridge bridge10(log, traceLog, clock, router, amp::BridgeCall::Mode::NORMAL,
@@ -256,8 +254,8 @@ int main(int argc, const char** argv) {
         iax2Channel1.setTrace(true);
     if (program["--capture"] == true)
         iax2Channel1.setCapture(true);
-    iax2Channel1.setPokeEnabled(true);
-    iax2Channel1.setPokeAddr("52.8.197.124:4570");
+    // (No pokes out to 61057 to keep a firewall hole open: that node is gone. Pokes
+    // from others are still answered.)
     iax2Channel1.setDirectedPokeEnabled(true);
 
     // The HTTP server for the UI
@@ -306,22 +304,12 @@ int main(int argc, const char** argv) {
         }
     );
 
-    // Takes the poke address that the service thread looks up and gives it
-    // to the IAX line
-    TimerTask timer1(log, clock, 10,
-        [&pokeAddr, &iax2Channel1]() {
-            std::string addr = pokeAddr.getCopy();
-            if (!addr.empty())
-                iax2Channel1.setPokeAddr(addr.c_str());
-        }
-    );
-
     TTSServiceSimple ttsSimple19(log, clock, router, LINE_ID_TTS_SIMPLE, LINE_ID_BRIDGE);
     router.addRoute(&ttsSimple19, LINE_ID_TTS_SIMPLE);
 
     // Everything that runs on this thread
     vector<Runnable2*> tasks = { &bridge10, &radio2, &iax2Channel1, &webUi, &cfgPoller,
-        &timer1, &statusPoller, &ttsSimple19, &router };
+        &statusPoller, &ttsSimple19, &router };
     EventLoop::run(log, clock, 0, 0, tasks.data(), tasks.size(), nullptr, true);
 
     std::exit(0);

@@ -28,13 +28,11 @@
 namespace kc1fsz {
     namespace amp {
 /**
- * @param pokeAddr Gets updated by the service thread for use in 
- * the main thread.
  * @param reqQueue The queue that is used to pass requests/notifications
  * into the service thread.
  */
 void serviceThread(const std::string* cfgFileName, kc1fsz::Log* log,
-    const char* version, StatsCounters* counters, copyableatomic<std::string>* pokeAddr,
+    const char* version, StatsCounters* counters,
     threadsafequeue2<MessageCarrier>* reqQueue);
 
     }
