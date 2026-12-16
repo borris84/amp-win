@@ -2,6 +2,12 @@
 
 ## Unreleased (borris84 fork)
 
+* Audio at full scale from 8K and 16K CODECs (ulaw, 8K linear, GSM, G.722, 16K linear):
+the filters that take it to and from 48K go over full scale on it (up to about +2 dBFS),
+and that came out as cracks (the sample wrapped around to the other sign). It now goes
+through a look-ahead limiter at -0.1 dBFS instead; anything under full scale is unchanged
+(2 ms later). Brought up to date with amp-core.
+
 * No more pokes to 61057.nodes.allstarlink.org: the node looked it up every 2 minutes
 (logging an error whenever it couldn't) and poked it to keep a firewall hole open, and
 that node is gone. Pokes from other nodes are still answered.
