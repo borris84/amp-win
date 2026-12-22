@@ -25,4 +25,5 @@ unless you change it) on your router to this PC.
 
 Ampersand is free software (GNU GPL v3, see LICENSE), from the Ampersand
 ASL project by Bruce MacKinnon KC1FSZ: https://github.com/Ampersand-ASL
+The noise reduction is RNNoise (see LICENSE-RNNoise.txt).
 This build: https://github.com/borris84/amp-win

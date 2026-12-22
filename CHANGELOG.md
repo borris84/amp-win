@@ -2,6 +2,18 @@
 
 ## Unreleased (borris84 fork)
 
+* Receive Noise Reduction (RNNoise) on the configuration page, off by default: takes 
+background noise out of what your microphone hears. See "Noise Reduction" in docs/user.md.
+
+* Courtesy tones: a check box turns them on, **off by default**, and there are three: after
+you talk with stations linked, after a linked station talks, and after you talk with nothing
+linked. All are 440 Hz for 100 ms until you change them. This replaces the one tone there
+was ("courtesyTone"), which was always on: its setting isn't used any more.
+Each can have up to four frequencies at the same time, ex: `(500,400,50,2048)`.
+
+* The default favorites have 55553 (Parrot) instead of 61057, which is gone. If you have
+saved your favorites, they are kept.
+
 * App login (ASL App Authentication, ASL002): **Connect As** on the configuration page is
 a node (the node number and its password, as before) or an app (an allstarlink.org call
 sign and password, as the AllStarLink apps use). As an app Ampersand has no node number

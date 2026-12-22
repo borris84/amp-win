@@ -1,5 +1,6 @@
 /**
  * Copyright (C) 2025, Bruce MacKinnon KC1FSZ
+ * Copyright (C) 2026, Patrick Perdue, N2DYI
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -121,6 +122,7 @@ int main(int argc, const char** argv) {
     log.info("AMP Windows");
     log.info("Powered by the Ampersand ASL Project https://github.com/Ampersand-ASL");
     log.info("Copyright (C) 2026, Bruce MacKinnon KC1FSZ");
+    log.info("Copyright (C) 2026, Patrick Perdue, N2DYI");
     log.info("Version %s Git Hash %s", VERSION, GIT_HASH);
     log.info("----------------------------------------------------------------------");
 
@@ -284,6 +286,8 @@ int main(int argc, const char** argv) {
     LineRadioWin radio2(log, clock, router, LINE_ID_RADIO, 1, LINE_ID_BRIDGE,
         Message::UNKNOWN_CALL_ID, LINE_ID_SIGNAL_OUT, LINE_ID_IAX);
     router.addRoute(&radio2, LINE_ID_RADIO);
+    // Which courtesy tone plays depends on whether anything is linked
+    radio2.setLinkCounter([&bridge10]() { return bridge10.getCallCount(LINE_ID_IAX); });
 
     // The IAX2 network connection
     LocalRegistryStd locReg;

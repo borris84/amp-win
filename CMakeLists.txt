@@ -1,5 +1,6 @@
 # ASL Ampersand Project
 # Copyright (C) 2025, Bruce MacKinnon KC1FSZ
+# Copyright (C) 2026, Patrick Perdue, N2DYI
 #
 # This program is free software: you can redistribute it and/or modify
 # it under the terms of the GNU General Public License as published by
@@ -81,6 +82,8 @@ add_executable(amp-win
   amp-core/src/ParrotSummary.cpp
   amp-core/src/WavArchive.cpp
   amp-core/src/SquelchTrim.cpp
+  amp-core/src/NoiseReducer.cpp
+  amp-core/src/rnnoise/rnnoise-all.c
   amp-core/src/PlaybackQueue.cpp
   amp-core/src/AudioFile.cpp
   amp-core/src/IAX2FrameFull.cpp

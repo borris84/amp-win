@@ -176,6 +176,30 @@ that you leave out go at the end). A file from before this setting keeps what it
 `codecG722` and `codecSlin48` switches turned on, with Opus first; those switches, and
 `codecOpus`, aren't used any more.
 
+### Noise Reduction
+
+**Receive Noise Reduction (RNNoise)** on the configuration page takes background noise out of
+what your microphone hears. It is off until you check it. It is made for voices: speech and
+steady tones come through, but music and data may not. DTMF still works, and 
+the level meters show the audio as it was received. It adds 10 ms of delay. If there is only hiss and
+nobody talks it takes longer to work, and it does less.
+
+### Courtesy Tones
+
+A courtesy tone plays when a transmission ends. They are off until you check **Courtesy
+Tones** on the configuration page. There are three:
+
+- **Tone After You Key (Stations Linked):** you stopped talking, and at least one node or
+  app is linked.
+- **Tone After A Linked Station Keys:** a linked station stopped talking.
+- **Tone After You Key (Nothing Linked):** as the first one, but nobody is there to hear you.
+
+Each is (frequency,milliseconds,level), with up to four frequencies that play together:
+`(500,400,50,2048)` is 500 and 400 Hz for 50 ms. The level is that of each frequency (32767
+is full scale; they are turned down together if they would clip). A frequency of 0 is a
+pause. Several in a row make a melody: `(440,100,2048)(660,100,2048)`. The default is `(440,0,100,2048)` for all of
+them, and an empty one is silent. **Courtesy Delay** is the wait before the tone.
+
 ### Favorites Configuration
 
 A user-defined list of frequently-called nodes can be configured. 

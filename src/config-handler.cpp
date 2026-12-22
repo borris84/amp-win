@@ -1,5 +1,6 @@
 /**
  * Copyright (C) 2025, Bruce MacKinnon KC1FSZ
+ * Copyright (C) 2026, Patrick Perdue, N2DYI
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -30,6 +31,7 @@
 
 // amp-win
 #include "LineRadioWin.h"
+#include "NoiseReducer.h"
 #include "LocalAuthenticatorStd.h"
 #include "config-handler.h"
 
@@ -76,7 +78,16 @@ int configHandler(Log& log, const json& cfg, WebUi& webUi, LineIAX2& iax2Channel
 
     getCfgString(cfg, "callsign", [&radio2](const char* c) { radio2.setCallsign(c); });
     getCfgUint(cfg, "hangDelay",  [&radio2](unsigned i) { radio2.setHangDelay(i); });
-    getCfgString(cfg, "courtesyTone", [&radio2](const char* c) { radio2.setCourtesyTone(c); });
+    getCfgString(cfg, "courtesyEnable", [&radio2](const char* c) { 
+        radio2.setCourtesyEnabled(strcmp(c, "1") == 0); });
+    getCfgString(cfg, "courtesyToneLocal", [&radio2](const char* c) { 
+        radio2.setCourtesyTone(LineRadio::COURTESY_LOCAL, c); });
+    getCfgString(cfg, "courtesyToneRemote", [&radio2](const char* c) { 
+        radio2.setCourtesyTone(LineRadio::COURTESY_REMOTE, c); });
+    getCfgString(cfg, "courtesyToneUnlinked", [&radio2](const char* c) { 
+        radio2.setCourtesyTone(LineRadio::COURTESY_UNLINKED, c); });
+    getCfgString(cfg, "rxDenoise", [&radio2](const char* c) { 
+        radio2.setCaptureFilter(strcmp(c, "1") == 0 ? std::make_unique<amp::NoiseReducer>() : nullptr); });
     getCfgUint(cfg, "courtesyDelay",  [&radio2](unsigned i) { radio2.setCourtesyDelay(i); });
     getCfgUint(cfg, "rxDelay",  [&radio2](unsigned i) { radio2.setCaptureDelay(i); });
 
