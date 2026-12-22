@@ -2,6 +2,10 @@
 
 ## Unreleased (borris84 fork)
 
+* Opus: the last few milliseconds of a transmission were heard at the start of the next one
+(a click, or a bit of a word). Fixed for what is sent and what is received; it is gone 
+completely when the other end has this version too.
+
 * Receive Noise Reduction (RNNoise) on the configuration page, off by default: takes 
 background noise out of what your microphone hears. See "Noise Reduction" in docs/user.md.
 
