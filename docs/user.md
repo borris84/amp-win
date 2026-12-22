@@ -39,7 +39,7 @@ happens on the [ASL Portal](https://www.allstarlink.org/portal/servers.php). UDP
 screen (see below).
 * If you expect to receive inbound calls make sure that your IAX port is opened/forwarded through your firewall/NAT system.
 * If you expect to receive inbound calls make sure that your IAX port is opened on any Windows firewall tools that are running on your machine (if applicable).
-* You can test your network connection using the 61057 parrot. If the 61057 parrot
+* You can test your network connection using the 55553 parrot. If the 55553 parrot
 tells you that your "network test succeeded" that means that your firewall is open
 and that you can accept inbound calls.
 
@@ -185,7 +185,7 @@ A user-defined list of frequently-called nodes can be configured.
 This list is entered on the Configuration Tab. The list should be comma-separated
 with a colon between the node number and text description.  For example:
 
-    2002:ASL Parrot,61057:ASL Parrot,672731:AMP Hub,27339:East Cost Reflector,51018:W6EK SFARC
+    2002:ASL Parrot,55553:ASL Parrot,672731:AMP Hub,27339:East Cost Reflector,51018:W6EK SFARC
 
 ![Favorites 1](fav1.jpg)
 
@@ -210,7 +210,7 @@ first starts up your calls may not be accepted. Wait about 15 minutes and try ag
 * If you are using a VPN and you turn it on or off this will likely have the effect of 
 changing your internet-facing IP address. Wait about 15 minutes for the ASL registration
 process to see your new IP address and propagate it through the network.
-* Test using parrot 61057 **before asking for network help**. This parrot will provide 
+* Test using parrot 55553 **before asking for network help**. This parrot will provide 
 information about whether (a) your node is registered and (b) whether your 
 node is reachable from the outside.
 
@@ -230,7 +230,7 @@ your radio transmitter or (b) your speaker on a radio-less node. This level is
 displayed on the "USB TX" line of the level meter on the Home tab. It is important
 to adjust your system to avoid excessive deviation on a transmitter. 
 
-Use the 61057 parrot to test audio and get feedback on your level. Good receive audio
+Use the 55553 parrot to test audio and get feedback on your level. Good receive audio
 should peak around -6dB. 
 
 > [!NOTE]
