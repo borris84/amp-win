@@ -125,15 +125,22 @@ void serviceThread(const std::string* cfgFileName, kc1fsz::Log* loga,
                 if (!cfg["password"].is_string())
                     throw invalid_argument("password is missing/invalid");
 
+                // An app (loginMode "app") has no node number: no registration,
+                // no stats
+                const bool app = cfg.contains("loginMode") && cfg["loginMode"] == "app";
+                const std::string node = app ? "" : cfg["node"].get<std::string>();
+                if (app)
+                    log.info("App login: not registered with AllStarLink (no node number)");
+
                 registerTask.configure(
                     cfg["aslRegUrl"].get<std::string>().c_str(), 
-                    cfg["node"].get<std::string>().c_str(), 
+                    node.c_str(), 
                     cfg["password"].get<std::string>().c_str(), 
                     std::stoi(cfg["iaxPort"].get<std::string>()));
 
                 statsTask.configure(
                     cfg["aslStatUrl"].get<std::string>().c_str(), 
-                    cfg["node"].get<std::string>().c_str());
+                    node.c_str());
             }
             catch (exception& ex) {
                 log.error("Failed to load configuration: %s", ex.what());

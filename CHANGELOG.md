@@ -2,6 +2,18 @@
 
 ## Unreleased (borris84 fork)
 
+* App login (ASL App Authentication, ASL002): **Connect As** on the configuration page is
+a node (the node number and its password, as before) or an app (an allstarlink.org call
+sign and password, as the AllStarLink apps use). As an app Ampersand has no node number
+and isn't registered: it calls nodes with a one-time token for each call, and they see it
+by its call sign. The password isn't shown on the page. See "Node Or App Login" in
+docs/user.md.
+
+* Permanent links, on the main page: a list of them with how each is doing, a form to add
+one (transceive or monitor) and a Remove button for each. They are kept in
+`amp-win-links.json` next to the configuration and dialed again whenever they drop and when
+Ampersand starts. Disconnect All leaves them.
+
 * Audio at full scale from 8K and 16K CODECs (ulaw, 8K linear, GSM, G.722, 16K linear):
 the filters that take it to and from 48K go over full scale on it (up to about +2 dBFS),
 and that came out as cracks (the sample wrapped around to the other sign). It now goes

@@ -99,6 +99,7 @@ add_executable(amp-win
   amp-core/src/Transcoder_Opus.cpp
   amp-core/src/RtcpPackets.cpp
   amp-core/src/AppAuthValidatorCurl.cpp
+  amp-core/src/AppTokenSourceCurl.cpp
   amp-core/src/Bridge.cpp
   amp-core/src/BridgeLinks.cpp
   amp-core/src/BridgeTrunks.cpp

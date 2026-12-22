@@ -96,6 +96,35 @@ that looks like this:
 This configuration should be very consistent with that used on the ASL system. Fill 
 in your node number, password, and IAX port number. All other defaults should be enough to get you started.
 
+### Node Or App Login
+
+**Connect As** chooses how Ampersand is known on the AllStarLink network:
+
+- **A node** (the usual way): your node number and its password, as on an ASL system. The
+  node is registered with AllStarLink, so other nodes can call it, and it can call them.
+- **An app**: your allstarlink.org call sign and password, as the AllStarLink apps
+  (RepeaterPhone, DVSwitch Mobile) use. No node number is needed, but Ampersand isn't
+  registered, so nobody can call it: it only connects to other nodes. Each call gets a
+  one-time token from AllStarLink (ASL App Authentication, ASL002); the node you call 
+  checks it and sees you by your call sign. The node must accept app connections.
+
+The password isn't shown on the page once it is saved (the field says so): leave the field
+empty to keep it, or type a new one. A wrong password, or an account whose call sign
+AllStarLink hasn't validated, is said in the log and on the main page ("AllStarLink login
+failed"). As an app, private nodes and explicit `radio@` targets are still called as
+before; nodes by number go as the app.
+
+### Permanent Links
+
+The main page has **Permanent Links**: nodes that are connected now, again whenever they
+drop (after 5 seconds, then less and less often, up to a minute apart), and whenever
+Ampersand starts. Type the node number (or an explicit URI such as
+`iax:radio@192.0.2.5:4569/1999,NONE`), choose Transceive or Monitor and press **Add
+Permanent Link**. The list shows each one and how it is doing (connected, connecting,
+down); **Remove** takes it away and drops it. **Disconnect All** leaves them. They are kept
+in `amp-win-links.json`, next to the configuration file (`%USERPROFILE%` unless `--config`
+says otherwise), or the file that the `AMP_LINKS_FILE` environment variable names.
+
 Under Advanced Settings:
 
 * **App Connections** lets the AllStarLink apps connect to your node (ASL App Authentication).

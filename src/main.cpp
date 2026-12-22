@@ -50,6 +50,10 @@
 #include "MultiRouter.h"
 #include "LineIAX2.h"
 #include "AppAuthValidatorCurl.h"
+#include "AppTokenSourceCurl.h"
+#include "LinksFile.h"
+#include "HubActions.h"
+#include "BridgeNodeActions.h"
 #include "Bridge.h"
 #include "BridgeCall.h"
 #include "StatsCounters.h"
@@ -213,6 +217,26 @@ int main(int argc, const char** argv) {
         }
     }
 
+    // This installation's client ID for AllStarLink App Authentication (app login):
+    // made once and kept in the configuration
+    {
+        json c = json::object();
+        try {
+            ifstream in(cfgFileName);
+            c = json::parse(in);
+        } catch (std::exception&) {
+        }
+        if (c.is_object() && !(c.contains("appClientId") && c["appClientId"].is_string() &&
+            AppTokenSourceCurl::validClientId(c["appClientId"].get<std::string>()))) {
+            c["appClientId"] = AppTokenSourceCurl::newClientId();
+            ofstream out(cfgFileName);
+            if (out.is_open())
+                out << c.dump(4, ' ', false, nlohmann::json::error_handler_t::replace) << endl;
+            else
+                log.error("Unable to save the app client ID");
+        }
+    }
+
     // A queue used by other threads to pass messages into the main thread's router
     threadsafequeue2<MessageCarrier> respQueue;
     QueueConsumer respQueueConsumer(respQueue);
@@ -237,6 +261,25 @@ int main(int argc, const char** argv) {
     router.addRoute(&bridge10, LINE_ID_BRIDGE);
     bridge10.setStats(&statsCounters);
 
+    // Permanent links (the main page, as ilink 13/12/11): kept in a file next to 
+    // the configuration, dialed at the start and again whenever they drop. The
+    // link functions are run on the main thread.
+    amp::HubActions linkActions;
+    bridge10.setActions(&linkActions);
+    amp::LinksFile links;
+    {
+        const char* env = getenv("AMP_LINKS_FILE");
+        const string file = env && env[0] ? string(env) : 
+            (filesystem::path(cfgFileName).parent_path() / "amp-win-links.json").string();
+        string err;
+        if (!links.load(file, err))
+            log.error("Links file not loaded: %s", err.c_str());
+        else if (!links.all().empty())
+            log.info("%u permanent link(s) from %s", (unsigned)links.all().size(), file.c_str());
+        bridge10.setLinks(&links);
+    }
+    amp::BridgeNodeActions nodeActions(bridge10, linkActions);
+
     // The PC's sound devices
     LineRadioWin radio2(log, clock, router, LINE_ID_RADIO, 1, LINE_ID_BRIDGE,
         Message::UNKNOWN_CALL_ID, LINE_ID_SIGNAL_OUT, LINE_ID_IAX);
@@ -247,6 +290,8 @@ int main(int argc, const char** argv) {
     LocalAuthenticatorStd locAuth(log);
     // Validates ASL App Authentication tokens (enabled by the "appAuth" setting)
     AppAuthValidatorCurl appAuthValidator(log);
+    // Gets the tokens for calls made as an app (app login, the "loginMode" setting)
+    AppTokenSourceCurl appTokenSource(log);
     LineIAX2 iax2Channel1(log, traceLog, clock, LINE_ID_IAX, router, 0, 0, &locReg,
         &locAuth, LINE_ID_BRIDGE, PUBLIC_USER, iaxCallBank, MAX_CALLS);
     router.addRoute(&iax2Channel1, LINE_ID_IAX);
@@ -264,19 +309,22 @@ int main(int argc, const char** argv) {
     // The WebUi watches all traffic for the things it shows
     router.addRoute(&webUi, MultiRouter::BROADCAST);
     webUi.setUiPWd(uiPwd);
+    // The permanent links on the page, and its Disconnect All (as ilink 6)
+    webUi.setActions(&nodeActions);
 
     std::thread webUiThread(amp::WebUi::uiThread, &webUi, &respQueueConsumer,
         &lockedLogBuffer);
 
     // Watches the configuration file and applies changes on the main thread
     amp::ConfigPoller cfgPoller(log, cfgFileName.c_str(),
-        [&log, &webUi, &iax2Channel1, &appAuthValidator, &locAuth, &radio2, &bridge10, iaxPort]
+        [&log, &webUi, &iax2Channel1, &appAuthValidator, &appTokenSource, &locAuth, &radio2, 
+            &bridge10, iaxPort]
         (const json& cfg) {
             log.info("Configuration change detected");
-            if (cfg.contains("node") && cfg["node"].is_string())
-                statsCounters.setNodeNumber(cfg["node"].get<std::string>());
+            // (the node number, or the call sign in app login mode)
+            statsCounters.setNodeNumber(amp::WebUi::localIdentity(cfg));
             try {
-                amp::configHandler(log, cfg, webUi, iax2Channel1, appAuthValidator, locAuth,
+                amp::configHandler(log, cfg, webUi, iax2Channel1, appAuthValidator, appTokenSource, locAuth,
                     radio2, bridge10, iaxPort);
             }
             catch (json::exception& ex) {
@@ -288,9 +336,7 @@ int main(int argc, const char** argv) {
         },
         // Called once at the start
         [&iax2Channel1, &callNode](const json& cfgDoc) {
-            string localNode;
-            if (cfgDoc.contains("node") && cfgDoc["node"].is_string())
-                localNode = cfgDoc["node"].get<std::string>();
+            const string localNode = amp::WebUi::localIdentity(cfgDoc);
             // A node given on the command line is called right away
             if (!localNode.empty() && !callNode.empty())
                 iax2Channel1.call(localNode.c_str(), callNode.c_str());

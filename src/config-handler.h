@@ -26,6 +26,7 @@ class Log;
 class LineIAX2;
 class LineRadioWin;
 class AppAuthValidator;
+class AppTokenSourceCurl;
 class LocalAuthenticatorStd;
 
 namespace amp {
@@ -42,7 +43,8 @@ class WebUi;
  * @throws json::exception On a JSON error (i.e. missing element)
  */
 int configHandler(Log& log, const json& cfg, WebUi& webUi, LineIAX2& iax2Channel1, 
-    AppAuthValidator& appAuthValidator, LocalAuthenticatorStd& locAuth,
+    AppAuthValidator& appAuthValidator, AppTokenSourceCurl& appTokenSource, 
+    LocalAuthenticatorStd& locAuth,
     LineRadioWin& radio2, Bridge& bridge10, int iaxPortOverride);
 
 }

@@ -24,6 +24,7 @@
 // amp-core
 #include "WebUi.h"
 #include "LineIAX2.h"
+#include "AppTokenSourceCurl.h"
 #include "IAX2Util.h"
 #include "Bridge.h"
 
@@ -67,7 +68,8 @@ static bool cfgFlag(const json& cfg, const char* name) {
  * This is called at the start and any time that the configuration changes.
  */
 int configHandler(Log& log, const json& cfg, WebUi& webUi, LineIAX2& iax2Channel1, 
-    AppAuthValidator& appAuthValidator, LocalAuthenticatorStd& locAuth,
+    AppAuthValidator& appAuthValidator, AppTokenSourceCurl& appTokenSource, 
+    LocalAuthenticatorStd& locAuth,
     LineRadioWin& radio2, Bridge& bridge10, int iaxPortOverride) {
 
     webUi.setConfig(cfg);
@@ -85,6 +87,30 @@ int configHandler(Log& log, const json& cfg, WebUi& webUi, LineIAX2& iax2Channel
             iax2Channel1.setPokeNodeNumber(localNode);
         }
     });
+
+    // Node or app login (loginMode): as an app, this calls nodes with the
+    // AllStarLink account's call sign and password (ASL002) and has no node 
+    // number: it isn't registered, and it is known by the call sign
+    {
+        auto str = [&cfg](const char* k) {
+            return cfg.contains(k) && cfg[k].is_string() ? cfg[k].get<std::string>() : std::string();
+        };
+        const string identity = WebUi::localIdentity(cfg);
+        if (str("loginMode") == "app") {
+            const char* url = getenv("AMP_APPAUTH_REQUEST_URL");
+            appTokenSource.configure(identity, str("appPassword"), str("appClientId"),
+                str("appTokenUrl").empty() ? (url ? url : "") : str("appTokenUrl"));
+            iax2Channel1.setAppLogin(&appTokenSource, identity.c_str());
+            if (!identity.empty())
+                bridge10.setLocalNodeNumber(identity.c_str());
+            if (identity.empty() || str("appPassword").empty())
+                log.error("App login needs the AllStarLink call sign and password");
+            else
+                log.important("App login: calls go as %s (no node number)", identity.c_str());
+        }
+        else
+            iax2Channel1.setAppLogin(nullptr, "");
+    }
 
     // Kerchunk filter: the nodes are comma-separated
     getCfgString(cfg, "kfnodes", [&bridge10](const char* kfnodes) {
