@@ -151,8 +151,13 @@ Advanced Settings on the configuration page. Each CODEC has a check box and **Mo
 **Move down** buttons (the list works with a keyboard and a screen reader: focus stays on the
 button you press, and each change is announced). Press **Save** at the bottom of the page.
 
-The default is Opus first: `opus,slin16,slin8,ulaw,g726`. 48K linear is only offered if you
+The default is Opus first: `opus,slin16,slin8,g726,ulaw`. 48K linear is only offered if you
 turn it on, and goes where you put it.
+
+G.726 is directly under 8K linear, ahead of mu-law, because there are still many HamVoIP nodes that
+prefer G.726. With mu-law ahead of it, they can skip over mu-law and not negotiate a CODEC at all, so
+the call fails. Settings that were saved by an earlier version keep their order, which had mu-law first: if you
+have trouble with HamVoIP nodes, move G.726 up above mu-law and press **Save**.
 
 * **Opus** (48 kHz, up to 20 kHz audio): the best choice with nodes that have it. If the
 other node doesn't, the call uses the next one you offer. Holds up well when packets are lost.
@@ -168,7 +173,7 @@ that you offer. When your node calls out, it asks for the first CODEC in your li
 In the configuration file it is the `codecPriority` setting: the names, most preferred
 first, separated by commas:
 
-    "codecPriority": "opus,g722,slin16,slin8,ulaw,g726"
+    "codecPriority": "opus,g722,slin16,slin8,g726,ulaw"
 
 The names are `opus`, `slin48`, `g722`, `slin16`, `slin8`, `ulaw` and `g726`. Opus, 48K 
 linear and G.722 are off if they aren't in the list; the others are always offered (any 

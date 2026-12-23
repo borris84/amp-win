@@ -2,6 +2,10 @@
 
 ## Unreleased (borris84 fork)
 
+* CODEC Priority: G.726 is now directly under 8K linear by default, ahead of mu-law. Many HamVoIP nodes
+prefer G.726, and with mu-law ahead of it they can skip over mu-law and not negotiate at all. This is for new 
+installs: saved settings keep their order, so on a node that you already have, move G.726 up above 
+mu-law on the configuration page. See "CODEC Priority" in docs/user.md.
 * The parrot (`*76`) can be left with `#` or `*76` again, and says how loud the recording was ("Level is 
 good.") after the peak and the average, before it plays it. Its white noise (DTMF 3) was silent.
 * Speech, with the voices that are installed in Windows (SAPI): nodes that connect and disconnect, 

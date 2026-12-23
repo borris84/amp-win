@@ -149,13 +149,13 @@ int configHandler(Log& log, const json& cfg, WebUi& webUi, LineIAX2& iax2Channel
     log.info("App connections %s", appAuth ? "enabled" : "disabled");
 
     // The CODECs offered and their order (ConfigPoller fills it in, Opus first)
-    std::string priority = "opus,slin16,slin8,ulaw,g726";
+    std::string priority = "opus,slin16,slin8,g726,ulaw";
     getCfgString(cfg, "codecPriority", [&priority](const char* c) { priority = c; });
     std::vector<uint64_t> codecs;
     std::string codecErr;
     if (!parseCodecPriority(priority, codecs, codecErr)) {
-        log.error("codecPriority: %s; using opus,slin16,slin8,ulaw,g726", codecErr.c_str());
-        parseCodecPriority("opus,slin16,slin8,ulaw,g726", codecs, codecErr);
+        log.error("codecPriority: %s; using opus,slin16,slin8,g726,ulaw", codecErr.c_str());
+        parseCodecPriority("opus,slin16,slin8,g726,ulaw", codecs, codecErr);
     }
     setCodecPriority(codecs);
     log.info("CODECs offered, in order: %s", codecPriorityString().c_str());
