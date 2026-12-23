@@ -127,6 +127,9 @@ add_executable(amp-win
   amp-core/src/TraceLog.cpp
   amp-core/src/KerchunkFilter.cpp
   amp-core/src/TTSServiceSimple.cpp
+  amp-core/src/SpeechService.cpp
+  amp-core/src/SpeechEnginesSapi.cpp
+  amp-core/src/Loudness.cpp
   kc1fsz-tools-cpp/src/Common.cpp
   kc1fsz-tools-cpp/src/NetUtils.cpp
   kc1fsz-tools-cpp/src/DTMFDetector2.cpp
@@ -209,7 +212,7 @@ target_link_options(amp-win PRIVATE -static
 # (pthread: winpthreads, which has clock_gettime)
 target_link_libraries(amp-win PRIVATE curl opus gsm pthread
   ws2_32 iphlpapi bcrypt crypt32 secur32 advapi32 normaliz wldap32
-  ole32 uuid winmm)
+  sapi ole32 uuid winmm)
 
 # ----- Small test programs (not built by default) -----------------------------
 

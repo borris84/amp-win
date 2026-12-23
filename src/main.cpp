@@ -65,6 +65,7 @@
 #include "Message.h"
 #include "NodeDatabase.h"
 #include "TTSServiceSimple.h"
+#include "SpeechService.h"
 
 // amp-win
 #include "service-thread.h"
@@ -81,6 +82,7 @@
 #define LINE_ID_BRIDGE (10)
 #define LINE_ID_STATS (12)
 #define LINE_ID_TTS_SIMPLE (19)
+#define LINE_ID_SPEECH (20)
 #define LINE_ID_SIGNAL_OUT (31)
 
 using namespace std;
@@ -259,7 +261,7 @@ int main(int argc, const char** argv) {
 
     // The Bridge is the audio conference. The Lines connect to it.
     amp::Bridge bridge10(log, traceLog, clock, router, amp::BridgeCall::Mode::NORMAL,
-        LINE_ID_BRIDGE, 0, 0, 0, LINE_ID_IAX, LINE_ID_STATS, LINE_ID_TTS_SIMPLE,
+        LINE_ID_BRIDGE, LINE_ID_SPEECH, 0, 0, LINE_ID_IAX, LINE_ID_STATS, LINE_ID_TTS_SIMPLE,
         callBank, MAX_CALLS);
     router.addRoute(&bridge10, LINE_ID_BRIDGE);
     bridge10.setStats(&statsCounters);
@@ -328,6 +330,18 @@ int main(int argc, const char** argv) {
     webUi.setUiPWd(uiPwd);
     // The permanent links on the page, and its Disconnect All (as ilink 6)
     webUi.setActions(&nodeActions);
+    webUi.setSpeech(amp::SpeechService::engines, 
+        [](const json& settings, const string& text, string& err) {
+            vector<int16_t> pcm;
+            if (!amp::SpeechService::speak(amp::SpeechService::parse(settings), text, pcm, err))
+                return string();
+            return amp::SpeechService::wav48k(pcm);
+        });
+
+    // What the bridge has to say, by a Windows voice (speechEnable)
+    amp::SpeechService speech(log, respQueueConsumer);
+    router.addRoute(&speech, LINE_ID_SPEECH);
+    speech.start();
 
     std::thread webUiThread(amp::WebUi::uiThread, &webUi, &respQueueConsumer,
         &lockedLogBuffer);
@@ -335,7 +349,7 @@ int main(int argc, const char** argv) {
     // Watches the configuration file and applies changes on the main thread
     amp::ConfigPoller cfgPoller(log, cfgFileName.c_str(),
         [&log, &webUi, &iax2Channel1, &appAuthValidator, &appTokenSource, &locAuth, &radio2, 
-            &bridge10, iaxPort]
+            &bridge10, &speech, iaxPort]
         (const json& cfg) {
             log.info("Configuration change detected");
             // (the node number, or the call sign in app login mode)
@@ -350,6 +364,12 @@ int main(int argc, const char** argv) {
             catch (std::exception& ex) {
                 log.error("Failed to process configuration change %s", ex.what());
             }
+            const amp::SpeechService::Settings s = amp::SpeechService::parse(cfg);
+            speech.setSettings(s);
+            using Names = amp::Bridge::RadioSpeech::Names;
+            bridge10.setRadioSpeech({ .on = s.on, .all = s.all, .hold = s.hold, .messages = s.messages,
+                .duckDb = (float)s.duck, 
+                .names = s.names == "both" ? Names::BOTH : s.names == "call" ? Names::CALL : Names::NODE });
         },
         // Called once at the start
         [&iax2Channel1, &callNode](const json& cfgDoc) {

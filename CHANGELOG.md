@@ -2,6 +2,12 @@
 
 ## Unreleased (borris84 fork)
 
+* The parrot (`*76`) can be left with `#` or `*76` again, and says how loud the recording was ("Level is 
+good.") after the peak and the average, before it plays it. Its white noise (DTMF 3) was silent.
+* Speech, with the voices that are installed in Windows (SAPI): nodes that connect and disconnect, 
+connections that fail, command mode, and text messages if you like. Off until it is turned on under
+Speech on the configuration page. It is played over the conversation, 9 dB quieter while someone 
+talks, or it waits until nobody does. See "Speech" in docs/user.md.
 * DTMF can be sent to another node: Send DTMF on the main page takes any number of digits at
 once, for the node that is connected, one that you choose, or this node, and says what was
 sent. The DTMF buttons go there too (they only ever went to this node).

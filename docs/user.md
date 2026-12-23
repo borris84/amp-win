@@ -196,7 +196,7 @@ with `*`:
 | *3nnnnn  | Connects to a node (transceive) |
 | *4nnnnn  | Command mode: the digits after it go to node nnnnn, which must be connected, until `#` |
 | *71      | Disconnects everything except the permanent links |
-| *76      | This node's parrot          |
+| *76      | This node's parrot: it plays back what you send, and says how loud it was if speech is on. `#` or `*76` ends it |
 
 A command is carried out with its last digit when it can't be anything else. For that the program has
 AllStarLink's list of nodes, which it downloads after it starts and then once a day, and keeps in 
@@ -301,6 +301,31 @@ since they typically think of the audio that comes from their microphone as "tra
 audio. Keep in mind that the terms are defined from the perspective of a radio-connected
 system. When you key the microphone on a radio-less node the level being displayed
 is what is being **received** from the microphone connection.
+
+Speech
+======
+
+With **Speech** checked on the configuration page, you hear which nodes connect and disconnect, 
+when a connection fails, and when command mode starts and ends. It is off until you check it, and
+only you hear it: it isn't sent to the nodes that you are connected to, except that a node that 
+gives yours a DTMF command is told what came of it.
+
+- **Announce Connections**: all of them, or only what follows a DTMF command.
+- **Say Nodes By** is the node number, the call sign, or both. The call sign comes from the 
+  AllStarLink node list; a node that isn't in it is said by its number.
+- **Read Text Messages** reads what connected nodes send to yours or to everyone (`rpt sendtext` 
+  and `rpt sendall` on AllStarLink). It is off until you check it.
+- **Lower Speech While Someone Talks**: speech never interrupts the conversation. It is played over
+  it, this much quieter (9 dB unless you change it, 0 for no difference).
+- **Wait Until Nobody Is Transmitting** holds speech until you and the network have been quiet for a
+  second.
+- **Voice** has the voices that are installed in Windows: the SAPI 5 ones for 64-bit programs, and 
+  the ones that you add under Settings > Time & language > Speech. Narrator's natural voices aren't 
+  among them. "Windows' default voice" is the one chosen in the Control Panel under Speech 
+  Recognition > Text to Speech.
+- The speed is about right in words a minute, but the voices differ. SAPI goes from about 60 to 540.
+- **Listen** plays a text in your browser with the voice, speed, pitch and volume that are on the
+  page, without sending or saving anything.
 
 Work In Process (Windows)
 =========================
