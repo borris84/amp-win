@@ -184,6 +184,41 @@ steady tones come through, but music and data may not. DTMF still works, and
 the level meters show the audio as it was received. It adds 10 ms of delay. If there is only hiss and
 nobody talks it takes longer to work, and it does less.
 
+### DTMF
+
+Digits that your microphone sends are commands for your own node, and always start 
+with `*`:
+
+| DTMF     | Function                        |
+|----------|---------------------------------|
+| *1nnnnn  | Disconnects a node              |
+| *2nnnnn  | Connects to a node in monitor mode |
+| *3nnnnn  | Connects to a node (transceive) |
+| *4nnnnn  | Command mode: the digits after it go to node nnnnn, which must be connected, until `#` |
+| *71      | Disconnects everything except the permanent links |
+| *76      | This node's parrot          |
+
+A command is carried out about 3 seconds after its last digit, and command mode starts right away.
+
+In place of nnnnn, `0` is the last node that you connected to, disconnected or used `*4` with, as in 
+AllStarLink: `*40` is command mode for it, `*10` disconnects it and `*30` connects to it again.
+
+In command mode every digit goes to that node as you press it, over as many transmissions as you
+like, `*` too. `#` ends it, and it also ends when the node disconnects. A high tone says that it has 
+started, a low one that it is over, and a longer, lower one that the node isn't connected. For example, on
+the parrot: `*40`, then 4 for its test tone, 4 to stop it, and `#`. 
+
+**Stop Sending After DTMF** on the configuration page (on by default; `dtmfMute` in the settings 
+file) keeps commands off the network: as soon as a digit is heard, nothing more of that 
+transmission is sent, neither tones nor voice, until you key again. The other stations hear at 
+most the start of the first tone. 
+
+**Send DTMF** on the main page sends any number of digits at once: type them and press Enter.
+**Send to** chooses who gets them: the node that is connected (or this node if there is none), 
+this node, or one of the nodes by number. The DTMF buttons go to the same place. For example, on 
+the parrot (55553), 4 is a 1 kHz tone and 6 a real time echo. Digits for other nodes go as 
+data, as AllStarLink's own software sends them, not as sound.
+
 ### Courtesy Tones
 
 A courtesy tone plays when a transmission ends. They are off until you check **Courtesy

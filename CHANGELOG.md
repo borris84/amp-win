@@ -2,6 +2,18 @@
 
 ## Unreleased (borris84 fork)
 
+* DTMF can be sent to another node: Send DTMF on the main page takes any number of digits at
+once, for the node that is connected, one that you choose, or this node, and says what was
+sent. The DTMF buttons go there too (they only ever went to this node).
+* Command mode, as in AllStarLink: `*4` and a node, and the DTMF that follows goes to it until `#`.
+`0` is the last node: `*40`, and `*10`, `*20` and `*30` too. See "DTMF" in docs/user.md.
+* Stop Sending After DTMF on the configuration page, on by default: once a digit is heard, 
+nothing more of that transmission goes to the network.
+* DTMF commands need their `*`: 111 was taken as *11 (disconnect node 1).
+* DTMF from the microphone is recognized much more reliably. The digits 3, B and C were mostly missed
+unless their lower tone was the stronger one, others were lost to a short dropout, and tones that 
+differ in level by more than 4 dB (or 8 dB, the other way) weren't heard. Voices are taken for a digit less often too.
+
 * Opus: the last few milliseconds of a transmission were heard at the start of the next one
 (a click, or a bit of a word). Fixed for what is sent and what is received; it is gone 
 completely when the other end has this version too.
