@@ -198,7 +198,10 @@ with `*`:
 | *71      | Disconnects everything except the permanent links |
 | *76      | This node's parrot          |
 
-A command is carried out about 3 seconds after its last digit, and command mode starts right away.
+A command is carried out with its last digit when it can't be anything else. For that the program has
+AllStarLink's list of nodes, which it downloads after it starts and then once a day, and keeps in 
+`amp-win-nodes.txt` next to the settings file (`AMP_ASTDB_FILE`). `AMP_ASTDB_URL=OFF` turns that off. A number that isn't in the list, ex: 
+a private node, is dialed about 3 seconds after the last digit, or right away with `#` after it.
 
 In place of nnnnn, `0` is the last node that you connected to, disconnected or used `*4` with, as in 
 AllStarLink: `*40` is command mode for it, `*10` disconnects it and `*30` connects to it again.

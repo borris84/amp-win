@@ -5,6 +5,8 @@
 * DTMF can be sent to another node: Send DTMF on the main page takes any number of digits at
 once, for the node that is connected, one that you choose, or this node, and says what was
 sent. The DTMF buttons go there too (they only ever went to this node).
+* DTMF commands are carried out with their last digit, not about 3 seconds later: the program 
+has AllStarLink's list of nodes now, and knows when a number is complete. `#` ends one that isn't in the list.
 * Command mode, as in AllStarLink: `*4` and a node, and the DTMF that follows goes to it until `#`.
 `0` is the last node: `*40`, and `*10`, `*20` and `*30` too. See "DTMF" in docs/user.md.
 * Stop Sending After DTMF on the configuration page, on by default: once a digit is heard, 
