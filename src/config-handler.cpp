@@ -86,6 +86,8 @@ int configHandler(Log& log, const json& cfg, WebUi& webUi, LineIAX2& iax2Channel
         radio2.setCourtesyTone(LineRadio::COURTESY_REMOTE, c); });
     getCfgString(cfg, "courtesyToneUnlinked", [&radio2](const char* c) { 
         radio2.setCourtesyTone(LineRadio::COURTESY_UNLINKED, c); });
+    getCfgString(cfg, "courtesyToneMonitor", [&radio2](const char* c) { 
+        radio2.setCourtesyTone(LineRadio::COURTESY_MONITOR, c); });
     getCfgString(cfg, "rxDenoise", [&radio2](const char* c) { 
         radio2.setCaptureFilter(strcmp(c, "1") == 0 ? std::make_unique<amp::NoiseReducer>() : nullptr); });
     getCfgString(cfg, "dtmfMute", [&radio2](const char* c) { radio2.setDtmfMute(strcmp(c, "1") == 0); });

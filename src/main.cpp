@@ -303,6 +303,7 @@ int main(int argc, const char** argv) {
     router.addRoute(&radio2, LINE_ID_RADIO);
     // Which courtesy tone plays depends on whether anything is linked
     radio2.setLinkCounter([&bridge10]() { return bridge10.getCallCount(LINE_ID_IAX); });
+    radio2.setListenerCounter([&bridge10]() { return bridge10.getListenerCount(LINE_ID_IAX); });
 
     // The IAX2 network connection
     LocalRegistryStd locReg;

@@ -2,6 +2,10 @@
 
 ## Unreleased (borris84 fork)
 
+* Courtesy tones: a fourth one, for when you key while you only monitor what is linked and nobody 
+hears you. It is high and then low by default, so that it can be told from the others.
+* Configuration page: a screen reader reads the Say Nodes By setting as it does the others, without 
+the text around it.
 * CODEC Priority: G.726 is now directly under 8K linear by default, ahead of mu-law. Many HamVoIP nodes
 prefer G.726, and with mu-law ahead of it they can skip over mu-law and not negotiate at all. This is for new 
 installs: saved settings keep their order, so on a node that you already have, move G.726 up above 

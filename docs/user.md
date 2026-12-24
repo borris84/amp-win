@@ -230,18 +230,20 @@ data, as AllStarLink's own software sends them, not as sound.
 ### Courtesy Tones
 
 A courtesy tone plays when a transmission ends. They are off until you check **Courtesy
-Tones** on the configuration page. There are three:
+Tones** on the configuration page. There are four:
 
 - **Tone After You Key (Stations Linked):** you stopped talking, and at least one node or
   app is linked.
 - **Tone After A Linked Station Keys:** a linked station stopped talking.
 - **Tone After You Key (Nothing Linked):** as the first one, but nobody is there to hear you.
+- **Tone After You Key (Monitor Mode):** as the first one, but you only monitor what is linked, so
+  nobody hears you. If at least one linked station does hear you, the first one plays.
 
 Each is (frequency,milliseconds,level), with up to four frequencies that play together:
 `(500,400,50,2048)` is 500 and 400 Hz for 50 ms. The level is that of each frequency (32767
 is full scale; they are turned down together if they would clip). A frequency of 0 is a
-pause. Several in a row make a melody: `(440,100,2048)(660,100,2048)`. The default is `(440,0,100,2048)` for all of
-them, and an empty one is silent. **Courtesy Delay** is the wait before the tone.
+pause. Several in a row make a melody: `(440,100,2048)(660,100,2048)`. The default is `(440,0,100,2048)`, and
+`(660,0,100,2048)(440,0,100,2048)` (high, then low) for monitor mode. An empty one is silent. **Courtesy Delay** is the wait before the tone.
 
 ### Favorites Configuration
 
