@@ -2,6 +2,15 @@
 
 ## Unreleased (borris84 fork)
 
+* The parrot (`*76`) judges the level from the average (the loudest second) in place of the peak, 
+which follows how loud a voice sounds. There are seven levels: way, way too high (-16 dBFS and up), 
+critically high (-19), high (-22), good (-30), low (-39), very low (-59), and below that "Sorry, I didn't 
+hear anything." The peak is still said.
+* The parrot (`*76`) is ready right away: it no longer says "Parrot connected. Stand by." and 
+"Node is unregistered" first, only "Ready to record."
+* What you hear could stop until the program was restarted, when more audio arrived than the sound 
+device had room for. Now it waits.
+* Node 2000 can be called: it went to an address that was left over from testing.
 * Courtesy tones: a fourth one, for when you key while you only monitor what is linked and nobody 
 hears you. It is high and then low by default, so that it can be told from the others.
 * Configuration page: a screen reader reads the Say Nodes By setting as it does the others, without 

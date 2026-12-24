@@ -17,27 +17,16 @@
  */
 #pragma once
 
-#include <cstring>
-
 #include "kc1fsz-tools/fixedstring.h"
 
 #include "LineIAX2.h"
 
 namespace kc1fsz {
 
-// #### TODO: Need a real implementation for this.
+/** Nodes that are known here without asking AllStarLink's DNS: none. */
 class LocalRegistryStd : public LocalRegistry {
 public:
-    virtual bool lookup(const char* destNumber, fixedstring& targetUri) {
-        if (strcmp(destNumber, "2000") == 0) {
-            targetUri = "iax:radio@192.168.8.143:4568/672732,none";
-            return true;
-        }
-        else {
-            // At the moment there is nothing in the local registry
-            return false;
-        }
-    }
+    virtual bool lookup(const char*, fixedstring&) { return false; }
 };
 
 }

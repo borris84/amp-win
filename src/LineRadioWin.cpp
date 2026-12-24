@@ -240,8 +240,8 @@ unsigned LineRadioWin::_playThread() {
 
             // Is there room for a full frame in the hardware?
             if (frameCount < BLOCK_SIZE_48K) {
-                break;
-                // Do nothing
+                // Not yet: it is played when there is
+                Sleep(5);
             }
             else {
                 // Double-check that there is actually something to be played

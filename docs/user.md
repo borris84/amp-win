@@ -203,6 +203,19 @@ with `*`:
 | *71      | Disconnects everything except the permanent links |
 | *76      | This node's parrot: it plays back what you send, and says how loud it was if speech is on. `#` or `*76` ends it |
 
+The parrot says the peak and the average of what you sent, and how loud that is by the average (of the 
+loudest second, in dBFS), which follows how loud a voice sounds:
+
+| Average          | The parrot says                 |
+|------------------|---------------------------------|
+| -16 and up       | Level is way, way too high      |
+| -19 to -17       | Level is critically high        |
+| -22 to -20       | Level is high                   |
+| -30 to -23       | Level is good                   |
+| -39 to -31       | Level is low                    |
+| -59 to -40       | Level is very low               |
+| under -59        | Sorry, I didn't hear anything (nothing is played back) |
+
 A command is carried out with its last digit when it can't be anything else. For that the program has
 AllStarLink's list of nodes, which it downloads after it starts and then once a day, and keeps in 
 `amp-win-nodes.txt` next to the settings file (`AMP_ASTDB_FILE`). `AMP_ASTDB_URL=OFF` turns that off. A number that isn't in the list, ex: 
