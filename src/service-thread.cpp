@@ -87,7 +87,8 @@ void serviceThread(const std::string* cfgFileName, kc1fsz::Log* loga,
     RegisterTask registerTask(log, clock);
 
     // This task is responsible for periodically re-posting the node's statistics
-    StatsTask statsTask(log, clock, version);
+    // (the stats say which program it is too: "amp-win-2026.12.28")
+    StatsTask statsTask(log, clock, (std::string("amp-win-") + version).c_str());
     statsTask.setCounters(counters);
 
     // This timer task checks for messages on the request queue 
