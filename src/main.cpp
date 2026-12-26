@@ -301,6 +301,8 @@ int main(int argc, const char** argv) {
     LineRadioWin radio2(log, clock, router, LINE_ID_RADIO, 1, LINE_ID_BRIDGE,
         Message::UNKNOWN_CALL_ID, LINE_ID_SIGNAL_OUT, LINE_ID_IAX);
     router.addRoute(&radio2, LINE_ID_RADIO);
+    // The devices are only open while they are needed
+    radio2.setConnectedCheck([&bridge10]() { return bridge10.getCallCount(LINE_ID_IAX) > 0; });
     // Which courtesy tone plays depends on whether anything is linked
     radio2.setLinkCounter([&bridge10]() { return bridge10.getCallCount(LINE_ID_IAX); });
     radio2.setListenerCounter([&bridge10]() { return bridge10.getListenerCount(LINE_ID_IAX); });

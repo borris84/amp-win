@@ -19,6 +19,7 @@
 
 #include <winsock2.h>
 #include <atomic>
+#include <functional>
 
 #include "kc1fsz-tools/threadsafequeue.h"
 
@@ -29,6 +30,11 @@ namespace kc1fsz {
 
 /**
  * An audio interface line for MSFT Windows. Uses the WASAPI audio API.
+ *
+ * The devices are only open while they are needed: both of them while a node is 
+ * connected or the PTT is pressed (DTMF commands and the parrot work without a 
+ * connection), the output also while something is played, and for a few seconds after 
+ * that. The default devices are looked up each time.
  */
 class LineRadioWin : public LineRadio {
 public:
@@ -41,6 +47,9 @@ public:
     int open(const char* deviceName, const char* hidName, bool echo = false, 
         float echoGainDb = 0.0);    
     void close();
+
+    /** Tells whether any node is connected (called on the main thread) */
+    void setConnectedCheck(std::function<bool()> f) { _connected = f; }
 
     // ----- MessageConsumer --------------------------------------------------
 
@@ -64,7 +73,25 @@ private:
     static unsigned _captureThread(void*);
     unsigned _captureThread();
 
+    /** 
+     * Opens the device and uses it until it isn't needed any more, or until there is a 
+     * problem with it. 
+     * @returns nullptr, or what failed (rc says why)
+     */
+    const char* _playSession(HRESULT& rc);
+    const char* _captureSession(HRESULT& rc);
+
+    /** Decides whether the devices are needed (main thread) */
+    void _updateWanted();
+
     std::atomic<bool> _run;
+
+    // Main thread
+    std::function<bool()> _connected;
+    uint32_t _captureNeededMs = 0, _playNeededMs = 0, _playedMs = 0;
+    bool _played = false;
+    // Set on the main thread
+    std::atomic<bool> _captureWanted { false }, _playWanted { false };
 
     HANDLE _playThreadH = 0;
     // This queue passes play audio out to the audio thread

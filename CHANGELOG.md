@@ -8,6 +8,9 @@ www.allstarlink.org/stats.
 * A node that is keyed very often sends fewer key and unkey reports to AllStarLink: a burst of 25, then one 
 every 10 seconds, and none for at least a minute if the server says there are too many. It allows 60 in 5 minutes, 
 and blocks an address that keeps going over that.
+* The microphone and the speaker are only open while a node is connected, you press PTT or there is 
+something to hear, and for 5 seconds after that. They were open all the time. The default devices of Windows
+are looked up each time, and a device that is unplugged or fails is opened again.
 * The parrot (`*76`) judges the level from the average (the loudest second) in place of the peak, 
 which follows how loud a voice sounds. There are seven levels: way, way too high (-16 dBFS and up), 
 critically high (-19), high (-22), good (-30), low (-39), very low (-59), and below that "Sorry, I didn't 

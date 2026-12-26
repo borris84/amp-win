@@ -137,8 +137,13 @@ aren't shown here.
 > [!IMPORTANT]
 > At the moment there is no support for selecting audio input/output devices on the 
 configuration screen. Ampersand will use whatever has been selected as the "master"
-at the time the Ampersand Server is started. If you change the settings in Windows
-you will likely need to restart the Ampersand Server.
+when it opens them. If you change the settings in Windows while a node is connected, 
+disconnect it for a few seconds and connect again.
+
+The microphone and the speaker are only open while they are needed: while a node is connected, while 
+you press PTT (DTMF commands and the parrot work without a connection), and for 5 seconds after that.
+The speaker is also opened for anything else that there is to hear. When nothing is connected, wait a 
+moment after you press PTT before you speak or send DTMF: the microphone has to be opened first.
 
 Here's what my settings look like in the Windows control panel:
 

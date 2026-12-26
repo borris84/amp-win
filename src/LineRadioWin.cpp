@@ -24,6 +24,8 @@
 // _beginthreadex
 #include <process.h>
 
+#include <algorithm>
+#include <cstring>
 #include <iostream>
 #include <cassert>
 #include <cmath>
@@ -37,6 +39,62 @@
 using namespace std;
 
 namespace kc1fsz {
+
+// The devices stay open for this long after they were last needed, so that they aren't
+// opened again for each press of the PTT
+static const uint32_t KEEP_OPEN_MS = 5000;
+// After a problem with a device it is tried again this often
+static const unsigned RETRY_MS = 1000;
+
+namespace {
+
+/** A COM interface that is released at the end of the scope */
+template<class T> struct ComPtr {
+    T* p = nullptr;
+    ComPtr() = default;
+    ComPtr(const ComPtr&) = delete;
+    ComPtr& operator=(const ComPtr&) = delete;
+    ~ComPtr() { if (p) p->Release(); }
+    T* operator->() const { return p; }
+};
+
+}
+
+/** 48K mono, 16 bits, on the default device (eRender or eCapture) */
+static const char* openClient(EDataFlow flow, REFERENCE_TIME duration, 
+    ComPtr<IAudioClient2>& client, UINT32& bufferSize, HRESULT& rc) {
+
+    ComPtr<IMMDeviceEnumerator> enumerator;
+    rc = CoCreateInstance(__uuidof(MMDeviceEnumerator), nullptr, CLSCTX_ALL, 
+        __uuidof(IMMDeviceEnumerator), (LPVOID*)&enumerator.p);
+    if (FAILED(rc))
+        return "listing the devices";
+    ComPtr<IMMDevice> device;
+    rc = enumerator->GetDefaultAudioEndpoint(flow, eConsole, &device.p);
+    if (FAILED(rc))
+        return "finding a device";
+    rc = device->Activate(__uuidof(IAudioClient2), CLSCTX_ALL, nullptr, (LPVOID*)&client.p);
+    if (FAILED(rc))
+        return "activating the device";
+
+    WAVEFORMATEX format = {};
+    format.wFormatTag = WAVE_FORMAT_PCM;
+    format.nChannels = 1;
+    format.nSamplesPerSec = 48000;
+    format.wBitsPerSample = 16;
+    format.nBlockAlign = (format.nChannels * format.wBitsPerSample) / 8;
+    format.nAvgBytesPerSec = format.nSamplesPerSec * format.nBlockAlign;
+
+    const DWORD flags = AUDCLNT_STREAMFLAGS_RATEADJUST | AUDCLNT_STREAMFLAGS_AUTOCONVERTPCM |
+        AUDCLNT_STREAMFLAGS_SRC_DEFAULT_QUALITY;
+    rc = client->Initialize(AUDCLNT_SHAREMODE_SHARED, flags, duration, 0, &format, nullptr);
+    if (FAILED(rc))
+        return "setting up the device";
+    rc = client->GetBufferSize(&bufferSize);
+    if (FAILED(rc))
+        return "asking for the buffer size";
+    return nullptr;
+}
 
 /*
 DEVELOPER NOTES
@@ -106,6 +164,8 @@ void LineRadioWin::consume(const Message& msg) {
  */
 bool LineRadioWin::run2() {
 
+    _updateWanted();
+
     // Captured audio streaming in from the audio thread. LineRadio takes it from 
     // here (the COS decides what is sent on, and it keeps the time stamps and the 
     // statistics), just as with the USB interface on Linux.
@@ -120,11 +180,37 @@ bool LineRadioWin::run2() {
     return frameCount > 0;
 }
 
+void LineRadioWin::_updateWanted() {
+
+    const uint32_t now = _clock.time();
+    const bool inUse = _cosActive || (_connected && _connected());
+    if (_played && now - _playedMs >= KEEP_OPEN_MS)
+        _played = false;
+
+    // (the output with the PTT too: a courtesy tone or the parrot comes after it)
+    if (inUse) {
+        _captureNeededMs = _playNeededMs = now;
+        _captureWanted.store(true);
+        _playWanted.store(true);
+        return;
+    }
+    if (_captureWanted.load() && now - _captureNeededMs >= KEEP_OPEN_MS)
+        _captureWanted.store(false);
+    if (_played)
+        _playWanted.store(true);
+    else if (_playWanted.load() && now - _playNeededMs >= KEEP_OPEN_MS)
+        _playWanted.store(false);
+}
+
 // ===== Play Related =========================================================
 
 LineRadio::PlayStatus LineRadioWin::_playPCM48k(int16_t* pcm48k_2, unsigned blockSize) {  
 
     assert(blockSize == BLOCK_SIZE_48K);
+
+    _playedMs = _clock.time();
+    _played = true;
+    _updateWanted();
 
     // A thread-safe push of the audio onto the play thread
     _playQueueMTSafe.push(PCM16Frame(pcm48k_2, BLOCK_SIZE_48K));
@@ -138,145 +224,95 @@ unsigned LineRadioWin::_playThread(void* o) {
     return ((LineRadioWin*)o)->_playThread();
 }
 
-// #### TODO: CLEAN UP ASSERTS
-// #### TODO: MAKE IT SO WE CAN OPEN/CLOSE MULTIPLE TIMES (i.e. DEVICE CHANGE)
-
 unsigned LineRadioWin::_playThread() {
 
     _log.info("LineRadioWin play thread start");
 
-    HRESULT hr;
-
-    IMMDeviceEnumerator* deviceEnumerator;
-    hr = CoCreateInstance(__uuidof(MMDeviceEnumerator), nullptr, CLSCTX_ALL, __uuidof(IMMDeviceEnumerator), (LPVOID*)(&deviceEnumerator));
-    assert(hr == S_OK);
-
-    IMMDevice* playAudioDevice;
-    hr = deviceEnumerator->GetDefaultAudioEndpoint(eRender, eConsole, &playAudioDevice);
-    if (!(hr == S_OK)) {
-        _log.error("No audio playback device detected (1)");
-        return 0;
-    }
-
-    deviceEnumerator->Release();
-
-    IAudioClient2* playAudioClient;
-    hr = playAudioDevice->Activate(__uuidof(IAudioClient2), CLSCTX_ALL, nullptr, (LPVOID*)(&playAudioClient));
-    if (!(hr == S_OK)) {
-        _log.error("No audio playback device detected (2)");
-        return 0;
-    }
-
-    playAudioDevice->Release();
-    
-    WAVEFORMATEX playMixFormat = {};
-    playMixFormat.wFormatTag = WAVE_FORMAT_PCM;
-    playMixFormat.nChannels = 1;
-    playMixFormat.nSamplesPerSec = 48000;
-    playMixFormat.wBitsPerSample = 16;
-    playMixFormat.nBlockAlign = (playMixFormat.nChannels * playMixFormat.wBitsPerSample) / 8;
-    playMixFormat.nAvgBytesPerSec = playMixFormat.nSamplesPerSec * playMixFormat.nBlockAlign;
-
-    // This controls the size of the buffer, and also how long buffers get filled
-    // before audio can be heard.
-
-    // This is hundred nanoseconds
-    const int64_t REFTIMES_PER_SEC = 2500000; 
-    const int64_t bufferSizeUs = REFTIMES_PER_SEC / 10;
-    const int64_t bufferSizeMs = bufferSizeUs / 1000;
-    const REFERENCE_TIME requestedSoundBufferDuration = REFTIMES_PER_SEC;
-
-    const DWORD initStreamFlags = ( AUDCLNT_STREAMFLAGS_RATEADJUST 
-                            | AUDCLNT_STREAMFLAGS_AUTOCONVERTPCM
-                            | AUDCLNT_STREAMFLAGS_SRC_DEFAULT_QUALITY );
-
-    hr = playAudioClient->Initialize(AUDCLNT_SHAREMODE_SHARED, 
-                                 initStreamFlags, 
-    // The buffer capacity as a time value. This parameter is of type REFERENCE_TIME 
-    // and is expressed in 100-nanosecond units. This parameter contains the buffer 
-    // size that the caller requests for the buffer that the audio application will 
-    // share with the audio engine (in shared mode) or with the endpoint device (in 
-    // exclusive mode). 
-                                 requestedSoundBufferDuration, 
-                                 0, 
-                                 &playMixFormat, 
-                                 nullptr);
-    assert(hr == S_OK);
-
-    IAudioRenderClient* renderClient;
-    hr = playAudioClient->GetService(__uuidof(IAudioRenderClient), (LPVOID*)(&renderClient));
-    assert(hr == S_OK);
-
-    // Get the size of the render buffer
-    UINT32 playBufferSize;
-    hr = playAudioClient->GetBufferSize(&playBufferSize);
-    assert(hr == S_OK);
-    _log.info("Play buffer size %lld (ms) %u (samples)", bufferSizeMs, playBufferSize);
-
-    hr = playAudioClient->Start();
-    assert(hr == S_OK);
-
-    // The thread event loop
-
+    const char* lastProblem = nullptr;
     while (_run.load()) {
+        if (!_playWanted.load()) {
+            lastProblem = nullptr;
+            Sleep(10);
+            continue;
+        }
+        HRESULT rc = S_OK;
+        const char* problem = _playSession(rc);
+        if (!problem) {
+            lastProblem = nullptr;
+            continue;
+        }
+        // (once, until it is another one)
+        if (problem != lastProblem)
+            _log.error("Sound output: %s failed (%08lx)", problem, (unsigned long)rc);
+        lastProblem = problem;
+        // What there is to play meanwhile is lost
+        for (unsigned ms = 0; ms < RETRY_MS && _run.load() && _playWanted.load(); ms += 20) {
+            _playQueueMTSafe.clear();
+            Sleep(20);
+        }
+    }
+    return 0;
+}
+
+const char* LineRadioWin::_playSession(HRESULT& rc) {
+
+    // This controls the size of the buffer (250 ms, in units of 100 ns), and also how 
+    // long buffers get filled before audio can be heard.
+    ComPtr<IAudioClient2> client;
+    UINT32 playBufferSize = 0;
+    if (const char* problem = openClient(eRender, 2500000, client, playBufferSize, rc))
+        return problem;
+    ComPtr<IAudioRenderClient> renderClient;
+    rc = client->GetService(__uuidof(IAudioRenderClient), (LPVOID*)&renderClient.p);
+    if (FAILED(rc))
+        return "getting the render service";
+    rc = client->Start();
+    if (FAILED(rc))
+        return "starting";
+    _log.info("Sound output open, buffer %u samples", (unsigned)playBufferSize);
+
+    while (_run.load() && _playWanted.load()) {
 
         // Any outgoing audio?
-        if (!_playQueueMTSafe.empty()) {
-
-            // If there is something waiting to play then check to see if there
-            // is enough room in the audio hardware for it.
-            //
-            // This method retrieves a padding value that indicates the amount of valid, 
-            // unread data that the endpoint buffer currently contains. A rendering 
-            // application can use the padding value to determine how much new data it can 
-            // safely write to the endpoint buffer without overwriting previously written 
-            // data that the audio engine has not yet read from the buffer.
-            //
-            UINT32 bufferPadding;
-            hr = playAudioClient->GetCurrentPadding(&bufferPadding);
-            assert(hr == S_OK);
-            // Calculate the space that we can write into
-            UINT32 frameCount = playBufferSize - bufferPadding;
-
-            // Is there room for a full frame in the hardware?
-            if (frameCount < BLOCK_SIZE_48K) {
-                // Not yet: it is played when there is
-                Sleep(5);
-            }
-            else {
-                // Double-check that there is actually something to be played
-                PCM16Frame frame;
-                if (_playQueueMTSafe.try_pop(frame)) {
-
-                    unsigned blockSize = BLOCK_SIZE_48K;
-
-                    // Allocate a render buffer in the hardware for a full block
-                    int16_t* buffer = 0;
-                    hr = renderClient->GetBuffer(blockSize, (BYTE**)(&buffer));
-                    assert(hr == S_OK);
-
-                    // NOTE: This is flowing directly into the hardware
-                    for (unsigned i = 0; i < blockSize; i++)
-                        *buffer++ = frame.data()[i];
-
-                    // IMPORTANT: Release when finished
-                    hr = renderClient->ReleaseBuffer(blockSize, 0);
-                    assert(hr == S_OK);
-                }
-            }
-        }
-        else {
+        if (_playQueueMTSafe.empty()) {
             // WARNING: on Windows this will typically result in a 15-20ms sleep.
             // Buffers have been configured so that we can get away with sleeping
             // for a full audio frame period.
             Sleep(5);
+            continue;
         }
+
+        // The padding is the amount of audio in the buffer that hasn't been played yet:
+        // what is left of the buffer can be written without overwriting any of that.
+        UINT32 padding = 0;
+        rc = client->GetCurrentPadding(&padding);
+        if (FAILED(rc))
+            return "asking for the space in the buffer";
+        // Is there room for a full frame in the hardware?
+        if (playBufferSize - padding < BLOCK_SIZE_48K) {
+            // Not yet: it is played when there is
+            Sleep(5);
+            continue;
+        }
+
+        PCM16Frame frame;
+        if (!_playQueueMTSafe.try_pop(frame))
+            continue;
+        // NOTE: This is flowing directly into the hardware
+        int16_t* buffer = nullptr;
+        rc = renderClient->GetBuffer(BLOCK_SIZE_48K, (BYTE**)&buffer);
+        if (FAILED(rc))
+            return "getting a buffer";
+        memcpy(buffer, frame.data(), BLOCK_SIZE_48K * sizeof(int16_t));
+        // IMPORTANT: Release when finished
+        rc = renderClient->ReleaseBuffer(BLOCK_SIZE_48K, 0);
+        if (FAILED(rc))
+            return "playing";
     }
 
-    playAudioClient->Stop();
-    playAudioClient->Release();
-
-    return 0;
+    client->Stop();
+    _log.info("Sound output closed");
+    return nullptr;
 }
 
 // ===== CAPTURE THREAD ========================================================
@@ -285,82 +321,54 @@ unsigned LineRadioWin::_captureThread(void* o) {
     return ((LineRadioWin*)o)->_captureThread();
 }
 
-// #### TODO: CLEAN UP ASSERTS
-// #### TODO: MAKE IT SO WE CAN OPEN/CLOSE MULTIPLE TIMES (i.e. DEVICE CHANGE)
-
 unsigned LineRadioWin::_captureThread() {
 
     _log.info("LineRadioWin capture thread start");
 
-    HRESULT hr;
-
-    // #### TODO: Stop leaking interfaces
-
-    IMMDeviceEnumerator* deviceEnumerator;
-    hr = CoCreateInstance(__uuidof(MMDeviceEnumerator), nullptr, CLSCTX_ALL, __uuidof(IMMDeviceEnumerator), (LPVOID*)(&deviceEnumerator));
-    assert(hr == S_OK);
-
-    IMMDevice* captureAudioDevice;
-    hr = deviceEnumerator->GetDefaultAudioEndpoint(eCapture, eConsole, &captureAudioDevice);
-    if (!SUCCEEDED(hr)) {
-        _log.error("No audio capture device detected (1)");
-        return 0;
-    }
-
-    deviceEnumerator->Release();
-
-    IAudioClient2* captureAudioClient;
-    hr = captureAudioDevice->Activate(__uuidof(IAudioClient2), CLSCTX_ALL, nullptr, (LPVOID*)(&captureAudioClient));
-    if (!(hr == S_OK)) {
-        _log.error("No audio capture device detected (2)");
-        return 0;
-    }
-
-    captureAudioDevice->Release();
-    
-    WAVEFORMATEX captureMixFormat = {};
-    captureMixFormat.wFormatTag = WAVE_FORMAT_PCM;
-    captureMixFormat.nChannels = 1;
-    captureMixFormat.nSamplesPerSec = 48000;
-    captureMixFormat.wBitsPerSample = 16;
-    captureMixFormat.nBlockAlign = (captureMixFormat.nChannels * captureMixFormat.wBitsPerSample) / 8;
-    captureMixFormat.nAvgBytesPerSec = captureMixFormat.nSamplesPerSec * captureMixFormat.nBlockAlign;
-
-    // This controls the size of the capture buffer, and also how much lag 
-    // is built into the capture process.  We have left enough room for a 
-    // few full frames in case things fall behind.
-
-    // This is hundred nanoseconds
-    const int64_t REFTIMES_PER_SEC = 400000; 
-    const int64_t bufferSizeUs = REFTIMES_PER_SEC / 10;
-    const int64_t bufferSizeMs = bufferSizeUs / 1000;
-    const REFERENCE_TIME requestedSoundBufferDuration = REFTIMES_PER_SEC;
-
-    const DWORD initStreamFlags = ( AUDCLNT_STREAMFLAGS_RATEADJUST 
-                            | AUDCLNT_STREAMFLAGS_AUTOCONVERTPCM
-                            | AUDCLNT_STREAMFLAGS_SRC_DEFAULT_QUALITY );
-
-    hr = captureAudioClient->Initialize(AUDCLNT_SHAREMODE_SHARED, 
-                                 initStreamFlags, 
-                                 requestedSoundBufferDuration, 
-                                 0, 
-                                 &captureMixFormat, 
-                                 nullptr);
-    assert(hr == S_OK); 
-
-    IAudioCaptureClient* captureClient;
-    hr = captureAudioClient->GetService(__uuidof(IAudioCaptureClient), (LPVOID*)(&captureClient));
-    assert(hr == S_OK);
-
-    UINT32 captureBufferSize;
-    hr = captureAudioClient->GetBufferSize(&captureBufferSize);
-    assert(hr == S_OK);
-    _log.info("Capture buffer size %lld (ms) %u (samples)", bufferSizeMs, captureBufferSize);
-
-    hr = captureAudioClient->Start();
-    assert(hr == S_OK);
-  
+    const char* lastProblem = nullptr;
     while (_run.load()) {
+        if (!_captureWanted.load()) {
+            lastProblem = nullptr;
+            Sleep(10);
+            continue;
+        }
+        HRESULT rc = S_OK;
+        const char* problem = _captureSession(rc);
+        if (!problem) {
+            lastProblem = nullptr;
+            continue;
+        }
+        // (once, until it is another one)
+        if (problem != lastProblem)
+            _log.error("Sound input: %s failed (%08lx)", problem, (unsigned long)rc);
+        lastProblem = problem;
+        for (unsigned ms = 0; ms < RETRY_MS && _run.load() && _captureWanted.load(); ms += 20)
+            Sleep(20);
+    }
+    return 0;
+}
+
+const char* LineRadioWin::_captureSession(HRESULT& rc) {
+
+    // This controls the size of the capture buffer (40 ms, in units of 100 ns), and also 
+    // how much lag is built into the capture process.
+    ComPtr<IAudioClient2> client;
+    UINT32 captureBufferSize = 0;
+    if (const char* problem = openClient(eCapture, 400000, client, captureBufferSize, rc))
+        return problem;
+    ComPtr<IAudioCaptureClient> captureClient;
+    rc = client->GetService(__uuidof(IAudioCaptureClient), (LPVOID*)&captureClient.p);
+    if (FAILED(rc))
+        return "getting the capture service";
+    rc = client->Start();
+    if (FAILED(rc))
+        return "starting";
+    _log.info("Sound input open, buffer %u samples", (unsigned)captureBufferSize);
+
+    // (nothing from the last time)
+    _captureBufferSize = 0;
+
+    while (_run.load() && _captureWanted.load()) {
 
         // NOTE: Most of this work happens regardless of whether the COS 
         // signal is active. We do this to keep all of the audio capture buffers
@@ -368,33 +376,29 @@ unsigned LineRadioWin::_captureThread() {
         // just used for CTCSS/squelch detection.
 
         // Work hard until a complete frame is captured
-        while (_captureBufferSize < BLOCK_SIZE_48K) {
-       
-            BYTE* captureBuffer;
+        while (_captureBufferSize < BLOCK_SIZE_48K && _run.load() && _captureWanted.load()) {
+
+            BYTE* captureBuffer = nullptr;
             UINT32 nFrames = 0;
-            DWORD flags;
+            DWORD flags = 0;
+            rc = captureClient->GetBuffer(&captureBuffer, &nFrames, &flags, NULL, NULL);
+            if (FAILED(rc))
+                return "capturing";
+            // Nothing yet (there is no buffer to release)
+            if (rc == AUDCLNT_S_BUFFER_EMPTY)
+                continue;
 
-            hr = captureClient->GetBuffer(&captureBuffer, &nFrames, &flags, NULL, NULL);
-            assert(SUCCEEDED(hr));
+            // (more than there is room for is dropped)
+            const unsigned n = std::min((unsigned)nFrames, MAX_CAPTURE_BUFFER_SIZE - _captureBufferSize);
+            if (flags & AUDCLNT_BUFFERFLAGS_SILENT)
+                memset(_captureBuffer + _captureBufferSize, 0, n * sizeof(int16_t));
+            else
+                memcpy(_captureBuffer + _captureBufferSize, captureBuffer, n * sizeof(int16_t));
+            _captureBufferSize += n;
 
-            if (nFrames > 0) {
-                // Not sure if this ever happens
-                if (flags & AUDCLNT_BUFFERFLAGS_SILENT) {
-                    for (unsigned i = 0; i < nFrames; i++)
-                        _captureBuffer[_captureBufferSize++] = 0;
-                } else {
-                    // #### TODO: NEED TO ENFORCE MAX_BUFFER_SIZE
-                    // Pull the information out of the hardware
-                    int16_t* pcm = (int16_t*)captureBuffer;
-                    for (unsigned i = 0; i < nFrames; i++)
-                        _captureBuffer[_captureBufferSize++] = pcm[i];
-                }
-
-                assert(_captureBufferSize <= MAX_CAPTURE_BUFFER_SIZE);
-            }
-
-            hr = captureClient->ReleaseBuffer(nFrames);
-            assert(SUCCEEDED(hr));
+            rc = captureClient->ReleaseBuffer(nFrames);
+            if (FAILED(rc))
+                return "releasing the buffer";
         }
 
         // Send as many full frames back if possible
@@ -418,10 +422,9 @@ unsigned LineRadioWin::_captureThread() {
         Sleep(1);
     }
 
-    captureAudioClient->Stop();
-    captureAudioClient->Release();
-
-    return 0;
+    client->Stop();
+    _log.info("Sound input closed");
+    return nullptr;
 }
 
 }
