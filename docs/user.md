@@ -205,7 +205,10 @@ with `*`:
 | *2nnnnn  | Connects to a node in monitor mode |
 | *3nnnnn  | Connects to a node (transceive) |
 | *4nnnnn  | Command mode: the digits after it go to node nnnnn, which must be connected, until `#` |
-| *71      | Disconnects everything except the permanent links |
+| *71, *806 | Disconnects everything except the permanent links |
+| *811nnnnn | Removes a permanent link, and disconnects the node |
+| *812nnnnn | Makes a permanent link in monitor mode |
+| *813nnnnn | Makes a permanent link (transceive) |
 | *76      | This node's parrot: it plays back what you send, and says how loud it was if speech is on. `#` or `*76` ends it |
 
 The parrot says the peak and the average of what you sent, and how loud that is by the average (of the 
@@ -225,6 +228,10 @@ A command is carried out with its last digit when it can't be anything else. For
 AllStarLink's list of nodes, which it downloads after it starts and then once a day, and keeps in 
 `amp-win-nodes.txt` next to the settings file (`AMP_ASTDB_FILE`). `AMP_ASTDB_URL=OFF` turns that off. A number that isn't in the list, ex: 
 a private node, is dialed about 3 seconds after the last digit, or right away with `#` after it.
+
+A permanent link is dialed again whenever it drops, and after a restart. `*811`, `*812` and `*813` do the same as 
+the permanent links on the web page, with the numbers that AllStarLink 3 uses. Only your own microphone can use them, not the 
+nodes that are connected to yours. If speech is on, it says what was done.
 
 In place of nnnnn, `0` is the last node that you connected to, disconnected or used `*4` with, as in 
 AllStarLink: `*40` is command mode for it, `*10` disconnects it and `*30` connects to it again.

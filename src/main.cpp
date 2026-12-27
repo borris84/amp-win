@@ -301,6 +301,9 @@ int main(int argc, const char** argv) {
     LineRadioWin radio2(log, clock, router, LINE_ID_RADIO, 1, LINE_ID_BRIDGE,
         Message::UNKNOWN_CALL_ID, LINE_ID_SIGNAL_OUT, LINE_ID_IAX);
     router.addRoute(&radio2, LINE_ID_RADIO);
+    // What the microphone hears is never sent on over -2 dBFS. This is a protection: there 
+    // is no setting for it on purpose.
+    radio2.setCaptureLimiter(-2.0f);
     // The devices are only open while they are needed
     radio2.setConnectedCheck([&bridge10]() { return bridge10.getCallCount(LINE_ID_IAX) > 0; });
     // Which courtesy tone plays depends on whether anything is linked

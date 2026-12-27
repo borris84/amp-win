@@ -2,6 +2,11 @@
 
 ## Unreleased (borris84 fork)
 
+* What the microphone hears is never sent on over -2 dBFS: a limiter with a look-ahead of 1 ms, which is always on. 
+The level meter shows the audio before it.
+* DTMF commands for the permanent links, with AllStarLink 3's numbers: `*811` and a node removes one, `*812` makes one 
+in monitor mode and `*813` in transceive mode. `*806` is the same as `*71`: it disconnects everything except the 
+permanent links.
 * The version that AllStarLink's stats show says which program it is: "amp-win-2026.12.28", not only "2026.12.28".
 * AllStarLink's new stats system: the links to a node's stats on the web page go to its new address, 
 www.allstarlink.org/stats.
