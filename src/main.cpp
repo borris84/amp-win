@@ -266,6 +266,14 @@ int main(int argc, const char** argv) {
     router.addRoute(&bridge10, LINE_ID_BRIDGE);
     bridge10.setStats(&statsCounters);
 
+    // The delay of what comes in from the network, which gives late frames time to get here
+    const char* jitterMin = getenv("AMP_JITTER_MIN_MS");
+    const char* jitterMax = getenv("AMP_JITTER_MAX_MS");
+    const int jitterMinMs = std::clamp(jitterMin && *jitterMin ? atoi(jitterMin) : 40, 20, 500);
+    const int jitterMaxMs = std::clamp(jitterMax && *jitterMax ? atoi(jitterMax) : 200, jitterMinMs, 500);
+    bridge10.setJitterBuffer(jitterMinMs, jitterMaxMs);
+    log.info("Jitter buffer %d to %d ms", jitterMinMs, jitterMaxMs);
+
     // Permanent links (the main page, as ilink 13/12/11): kept in a file next to 
     // the configuration, dialed at the start and again whenever they drop. The
     // link functions are run on the main thread.
@@ -373,7 +381,7 @@ int main(int argc, const char** argv) {
             const amp::SpeechService::Settings s = amp::SpeechService::parse(cfg);
             speech.setSettings(s);
             using Names = amp::Bridge::RadioSpeech::Names;
-            bridge10.setRadioSpeech({ .on = s.on, .all = s.all, .hold = s.hold, .messages = s.messages,
+            bridge10.setRadioSpeech({ .on = s.on, .all = s.all, .network = s.network, .hold = s.hold, .messages = s.messages,
                 .duckDb = (float)s.duck, 
                 .names = s.names == "both" ? Names::BOTH : s.names == "call" ? Names::CALL : Names::NODE });
         },

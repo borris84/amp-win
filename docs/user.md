@@ -186,6 +186,18 @@ that you leave out go at the end). A file from before this setting keeps what it
 `codecG722` and `codecSlin48` switches turned on, with Opus first; those switches, and
 `codecOpus`, aren't used any more.
 
+### Audio Delay
+
+The audio that comes in is held for a moment, so that packets that are late still get here in 
+time to be played. How long follows what each connection needs: about 40 to 60 ms on a good one,
+up to 200 ms on a bad one. It was always 200 ms before. If you hear short dropouts, raise the minimum. 
+These are environment variables:
+
+    AMP_JITTER_MIN_MS=40        (the default; 20 to 500)
+    AMP_JITTER_MAX_MS=200       (the default)
+
+The same number for both is a fixed delay.
+
 ### Noise Reduction
 
 **Receive Noise Reduction (RNNoise)** on the configuration page takes background noise out of
@@ -269,6 +281,8 @@ Each is (frequency,milliseconds,level), with up to four frequencies that play to
 is full scale; they are turned down together if they would clip). A frequency of 0 is a
 pause. Several in a row make a melody: `(440,100,2048)(660,100,2048)`. The default is `(440,0,100,2048)`, and
 `(660,0,100,2048)(440,0,100,2048)` (high, then low) for monitor mode. An empty one is silent. **Courtesy Delay** is the wait before the tone.
+It isn't used after a linked station that says that it unkeyed, as nearly all of them do: that tone plays right away.
+There is no tone after speech, the parrot or a recording, only after somebody has talked.
 
 ### Favorites Configuration
 
@@ -342,7 +356,12 @@ when a connection fails, and when command mode starts and ends. It is off until 
 only you hear it: it isn't sent to the nodes that you are connected to, except that a node that 
 gives yours a DTMF command is told what came of it.
 
-- **Announce Connections**: all of them, or only what follows a DTMF command.
+- **Announce Connections**: the nodes that connect to yours, or only what follows a DTMF command. "Those, and all nodes behind them" also announces the nodes that come and go farther out, 
+  and where: "Node 5 2 3 7 9 0 connected to node 5 0 6 3 1 1". AllStarLink nodes tell each other that, and an amp-hub does 
+  if `AMP_LINK_TELEMETRY=ON` is set there. Where nobody says it, you hear which of your own links the node is 
+  behind: "Node 5 2 3 7 9 0 connected behind node 5 0 6 3 1 7". What a node already has behind it when it connects isn't 
+  announced, a node that leaves is announced after about 10 seconds, and more than three at once are only 
+  counted. On a busy network that is a lot of talk.
 - **Say Nodes By** is the node number, the call sign, or both. The call sign comes from the 
   AllStarLink node list; a node that isn't in it is said by its number.
 - **Read Text Messages** reads what connected nodes send to yours or to everyone (`rpt sendtext` 

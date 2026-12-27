@@ -2,6 +2,15 @@
 
 ## Unreleased (borris84 fork)
 
+* Courtesy tones: the one after a linked station plays right away when that station says that it unkeyed. 
+**Courtesy Delay** is only for stations that stop without saying so, and for your own transmissions.
+* Courtesy tones: there is none after speech, the parrot or a recording any more, only after somebody has talked.
+* Speech: **Announce Connections** can include the nodes that come and go behind the ones that you are connected to, 
+and which node each one is connected to. It is off until you choose it.
+* Less delay: what comes in from the network was always held for 200 ms, so that late packets could still 
+be played. Now it is held for as long as each connection needs, 40 to 200 ms (`AMP_JITTER_MIN_MS` and 
+`AMP_JITTER_MAX_MS`). See "Audio delay" in docs/user.md.
+* Fixed: the second block of each transmission had the same time as the first one.
 * What the microphone hears is never sent on over -2 dBFS: a limiter with a look-ahead of 1 ms, which is always on. 
 The level meter shows the audio before it.
 * DTMF commands for the permanent links, with AllStarLink 3's numbers: `*811` and a node removes one, `*812` makes one 
