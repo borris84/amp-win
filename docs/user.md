@@ -361,7 +361,7 @@ gives yours a DTMF command is told what came of it.
   if `AMP_LINK_TELEMETRY=ON` is set there. Where nobody says it, you hear which of your own links the node is 
   behind: "Node 5 2 3 7 9 0 connected behind node 5 0 6 3 1 7". What a node already has behind it when it connects isn't 
   announced, a node that leaves is announced after about 10 seconds, and more than three at once are only 
-  counted. On a busy network that is a lot of talk.
+  counted. On a busy network that is a lot of talk. When a node connects to yours or disconnects, those that still wait to be said are dropped.
 - **Say Nodes By** is the node number, the call sign, or both. The call sign comes from the 
   AllStarLink node list; a node that isn't in it is said by its number.
 - **Read Text Messages** reads what connected nodes send to yours or to everyone (`rpt sendtext` 

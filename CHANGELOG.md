@@ -2,6 +2,8 @@
 
 ## Unreleased (borris84 fork)
 
+* Speech: when a node connects or disconnects here, the announcements about nodes behind the links that still wait
+are dropped, only the one being said is finished. On a busy network they went on for minutes after you disconnected.
 * Courtesy tones: the one after a linked station plays right away when that station says that it unkeyed. 
 **Courtesy Delay** is only for stations that stop without saying so, and for your own transmissions.
 * Courtesy tones: there is none after speech, the parrot or a recording any more, only after somebody has talked.
