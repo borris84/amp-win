@@ -2,6 +2,10 @@
 
 ## Unreleased (borris84 fork)
 
+* Text, key-up and other messages from nodes are acknowledged right away, and again when they are sent again. Without 
+that, a SharkRF M1KE with newer firmware gave up on its call after some seconds and called again, over and over.
+* A node that calls again without having hung up replaces its earlier call (from the same address only). The log says 
+why a node hung up, when it gives a reason.
 * Speech: no stray comma after a node number at the end of a sentence, which some voices could read out.
 * Speech: when a node connects or disconnects here, the announcements about nodes behind the links that still wait
 are dropped, only the one being said is finished. On a busy network they went on for minutes after you disconnected.
