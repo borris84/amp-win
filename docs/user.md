@@ -282,6 +282,8 @@ is full scale; they are turned down together if they would clip). A frequency of
 pause. Several in a row make a melody: `(440,100,2048)(660,100,2048)`. The default is `(440,0,100,2048)`, and
 `(660,0,100,2048)(440,0,100,2048)` (high, then low) for monitor mode. An empty one is silent. **Courtesy Delay** is the wait before the tone.
 It isn't used after a linked station that says that it unkeyed, as nearly all of them do: that tone plays right away.
+The tone after you key always plays, also when a linked station is talking: you hear it over them. Theirs follows when they 
+stop, unless they stop at about the same time as you: then there is only yours.
 There is no tone after speech, the parrot or a recording, only after somebody has talked.
 
 ### Favorites Configuration

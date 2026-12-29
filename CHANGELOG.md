@@ -2,6 +2,8 @@
 
 ## Unreleased (borris84 fork)
 
+* The courtesy tone after you key always plays, over whoever is talking on a linked node. Before, it was left out if
+somebody else was talking when you unkeyed.
 * The answer to a POKE ("are you there?") is the same as Asterisk's. Transceive (the Mac app) didn't take ours, so its 
 connect button stayed off for this node.
 * Text, key-up and other messages from nodes are acknowledged right away, and again when they are sent again. Without 
