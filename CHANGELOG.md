@@ -2,6 +2,10 @@
 
 ## Unreleased (borris84 fork)
 
+* **Audio processing**, after USBRadioPlus from rpt_advanced: equalizer, expander, AGC, de-esser, compressor, limiters and 
+a band-pass filter, set up separately for what the node hears and for what you hear from it (not its speech and tones). 
+It is a section of the configuration page that opens part by part, with presets and measurements. Off until you turn it on. 
+Changes are heard within a second or two, without a break in the audio.
 * The courtesy tone after you key always plays, over whoever is talking on a linked node. Before, it was left out if
 somebody else was talking when you unkeyed.
 * The answer to a POKE ("are you there?") is the same as Asterisk's. Transceive (the Mac app) didn't take ours, so its 

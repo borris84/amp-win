@@ -59,6 +59,7 @@
 #include "BridgeCall.h"
 #include "StatsCounters.h"
 #include "WebUi.h"
+#include "AudioProcessing.h"
 #include "ConfigPoller.h"
 #include "TimerTask.h"
 #include "QueueConsumer.h"
@@ -312,6 +313,10 @@ int main(int argc, const char** argv) {
     // What the microphone hears is never sent on over -2 dBFS. This is a protection: there 
     // is no setting for it on purpose.
     radio2.setCaptureLimiter(-2.0f);
+    // The audio processing: off until it is turned on. (No emphasis or PL filter: there is no radio.)
+    amp::AudioProcessing audio(false);
+    radio2.setAudio(&audio);
+    bridge10.setRadioAudio(&audio);
     // The devices are only open while they are needed
     radio2.setConnectedCheck([&bridge10]() { return bridge10.getCallCount(LINE_ID_IAX) > 0; });
     // Which courtesy tone plays depends on whether anything is linked
@@ -344,6 +349,7 @@ int main(int argc, const char** argv) {
     webUi.setUiPWd(uiPwd);
     // The permanent links on the page, and its Disconnect All (as ilink 6)
     webUi.setActions(&nodeActions);
+    webUi.setAudio(&audio);
     webUi.setSpeech(amp::SpeechService::engines, 
         [](const json& settings, const string& text, string& err) {
             vector<int16_t> pcm;
@@ -393,6 +399,11 @@ int main(int argc, const char** argv) {
                 iax2Channel1.call(localNode.c_str(), callNode.c_str());
         }
     );
+
+    cfgPoller.setAudioCb([&webUi, &audio](const json& cfg) {
+        webUi.setConfig(cfg);
+        audio.apply(cfg);
+    });
 
     // Passes the bridge's status to the web UI (at least every 10 seconds)
     amp::BridgeStatusDocPoller statusPoller(log, clock, bridge10, 10 * 1000,

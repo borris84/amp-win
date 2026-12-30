@@ -206,6 +206,40 @@ steady tones come through, but music and data may not. DTMF still works, and
 the level meters show the audio as it was received. It adds 10 ms of delay. If there is only hiss and
 nobody talks it takes longer to work, and it does less.
 
+### Audio Processing
+
+The **Audio Processing** section of the configuration page has an equalizer, dynamics and filters. They work
+like those of USBRadioPlus (from rpt_advanced), and the settings have the same names in the configuration 
+file. Everything is off until you turn it on. There are two chains, each with its own settings:
+
+* **Receive**: what this node hears from your microphone, before it is sent to other nodes.
+* **Transmit**: what you hear from other nodes. The speech and the tones that this node makes are not changed. Your own
+audio is, when the sidetone is on, and so is a sound file that is played.
+
+Each chain opens to show its parts: 
+
+* **Band-Pass Filter**: takes out what is below and above the voice.
+* **Equalizer**: bass, middle and treble.
+* **Expander**: makes the noise between words quieter.
+* **AGC**: brings quiet and loud stations to the same loudness, slowly. It holds its gain in pauses.
+* **De-esser**: softens sharp S sounds.
+* **Compressor** and **Band Limiter**: make loud parts quieter, in one band or in three.
+* **Peak Limiter**: nothing gets over its ceiling. It looks ahead, which adds a few milliseconds of delay (5 at first).
+
+The numbered ones can be put in another order with **Move earlier** and **Move later**. **Measurements** shows what each 
+of them does while there is audio.
+
+**Apply Audio Settings** saves this section only, and you hear the change within a second or two without a break in 
+the audio. (Enter in one of its fields does the same.) **Save** at the end of the page saves it too.
+
+#### Presets
+
+Choose a **Preset** and use **Load Preset** to start from a set of settings. That doesn't turn the chain on, and nothing 
+changes until you apply it. **Save Preset** keeps the settings that you have now under a name of your own, for both chains. 
+Under **Your presets** you can delete them, export them to a file, and import a file from another computer.
+
+The limiter for received audio, at -2 dBFS, is still the last thing before other nodes and can't be turned off.
+
 ### DTMF
 
 Digits that your microphone sends are commands for your own node, and always start 
