@@ -2,6 +2,8 @@
 
 ## Unreleased (borris84 fork)
 
+* App login (your call sign and AllStarLink password instead of a node number) works with ASL3 and other Asterisk nodes. 
+They refused the call with "No such context/extension", because it asked for the node in a way that only Ampersand understood.
 * **Audio processing**, after USBRadioPlus from rpt_advanced: equalizer, expander, AGC, de-esser, compressor, limiters and 
 a band-pass filter, set up separately for what the node hears and for what you hear from it (not its speech and tones). 
 It is a section of the configuration page that opens part by part, with presets and measurements. Off until you turn it on. 
